@@ -1,0 +1,67 @@
+using FluentValidation;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using TeamDock.Application.Common.Exceptions;
+
+namespace TeamDock.Api.Middleware;
+
+public class GlobalExceptionHandler : IExceptionHandler
+{
+    private readonly ILogger<GlobalExceptionHandler> _logger;
+
+    public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
+    {
+        _logger = logger;
+    }
+
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext httpContext,
+        Exception exception,
+        CancellationToken cancellationToken)
+    {
+        var problem = exception switch
+        {
+            ValidationException ex => CreateValidationProblem(ex),
+            NotFoundException ex => CreateProblem(StatusCodes.Status404NotFound, "Resource not found", ex.Message),
+            ForbiddenException ex => CreateProblem(StatusCodes.Status403Forbidden, "Forbidden", ex.Message),
+            ConflictException ex => CreateProblem(StatusCodes.Status409Conflict, "Conflict", ex.Message),
+            _ => null
+        };
+
+        if (problem is null)
+        {
+            _logger.LogError(exception, "Unhandled exception occurred");
+            problem = CreateProblem(
+                StatusCodes.Status500InternalServerError,
+                "Server error",
+                "An unexpected error occurred.");
+        }
+
+        httpContext.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
+        await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
+
+        return true;
+    }
+
+    private static ProblemDetails CreateProblem(int status, string title, string detail) => new()
+    {
+        Status = status,
+        Title = title,
+        Detail = detail
+    };
+
+    private static ValidationProblemDetails CreateValidationProblem(ValidationException ex)
+    {
+        var errors = ex.Errors
+            .GroupBy(e => e.PropertyName)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(e => e.ErrorMessage).ToArray());
+
+        return new ValidationProblemDetails(errors)
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "Validation failed"
+        };
+    }
+}
