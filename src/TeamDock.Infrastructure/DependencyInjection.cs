@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TeamDock.Application.Common.Abstractions;
+using TeamDock.Infrastructure.Authentication;
 using TeamDock.Infrastructure.Identity;
 using TeamDock.Infrastructure.Persistence;
 
@@ -48,6 +49,9 @@ public static class DependencyInjection
 
         // Services
         services.AddScoped<IIdentityService, IdentityService>();
+
+        services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+        services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
         return services;
     }
