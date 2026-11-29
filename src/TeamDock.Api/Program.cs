@@ -3,6 +3,10 @@ using TeamDock.Application;
 using TeamDock.Api.Middleware;
 using Scalar.AspNetCore;
 using TeamDock.Api.Extensions;
+using TeamDock.Api.Services;
+using TeamDock.Application.Common.Abstractions;
+
+
 
 
 
@@ -16,6 +20,9 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
