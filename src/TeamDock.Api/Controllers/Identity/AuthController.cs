@@ -1,11 +1,15 @@
 using MediatR;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamDock.Application.Features.Identity.Login;
 using TeamDock.Application.Features.Identity.Register;
+using Microsoft.AspNetCore.RateLimiting;
+using TeamDock.Api.Extensions;
 
 namespace TeamDock.Api.Controllers.Identity;
 
+
+
+[EnableRateLimiting(RateLimitingExtensions.AuthPolicy)]
 [ApiController]
 [Route("api/auth")]
 public class AuthController : ControllerBase
@@ -41,15 +45,5 @@ public class AuthController : ControllerBase
         var response = await _sender.Send(command, cancellationToken);
         return Ok(response);
     }
-    [Authorize]
-    [HttpGet("me-test")]
-    public IActionResult MeTest()
-    {
-        return Ok(new
-        {
-            UserId = User.FindFirst("sub")?.Value,
-            Email = User.FindFirst("email")?.Value,
-            Name = User.Identity?.Name
-        });
-    }
+
 }
