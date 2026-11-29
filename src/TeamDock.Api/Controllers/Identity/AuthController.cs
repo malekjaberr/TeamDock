@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using TeamDock.Application.Features.Identity.Login;
 using TeamDock.Application.Features.Identity.Register;
 
 namespace TeamDock.Api.Controllers.Identity;
@@ -25,5 +26,18 @@ public class AuthController : ControllerBase
     {
         var response = await _sender.Send(command, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    [HttpPost("login")]
+    [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Login(
+    LoginCommand command,
+    CancellationToken cancellationToken)
+    {
+        var response = await _sender.Send(command, cancellationToken);
+        return Ok(response);
     }
 }

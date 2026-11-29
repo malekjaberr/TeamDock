@@ -35,4 +35,31 @@ public class IdentityService : IIdentityService
 
         return new RegisterUserResult(true, user.Id, []);
     }
+
+
+    public async Task<LoginUserResult> LoginAsync(
+    string email,
+    string password,
+    CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByEmailAsync(email);
+
+        if (user is null)
+            return new LoginUserResult(LoginStatus.InvalidCredentials, null, null, null);
+
+        if (await _userManager.IsLockedOutAsync(user))
+            return new LoginUserResult(LoginStatus.LockedOut, null, null, null);
+
+        var passwordValid = await _userManager.CheckPasswordAsync(user, password);
+
+        if (!passwordValid)
+        {
+            await _userManager.AccessFailedAsync(user);
+            return new LoginUserResult(LoginStatus.InvalidCredentials, null, null, null);
+        }
+
+        await _userManager.ResetAccessFailedCountAsync(user);
+
+        return new LoginUserResult(LoginStatus.Succeeded, user.Id, user.Email, user.DisplayName);
+    }
 }

@@ -25,6 +25,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             NotFoundException ex => CreateProblem(StatusCodes.Status404NotFound, "Resource not found", ex.Message),
             ForbiddenException ex => CreateProblem(StatusCodes.Status403Forbidden, "Forbidden", ex.Message),
             ConflictException ex => CreateProblem(StatusCodes.Status409Conflict, "Conflict", ex.Message),
+            UnauthorizedException ex => CreateProblem(StatusCodes.Status401Unauthorized, "Unauthorized", ex.Message),
             _ => null
         };
 
