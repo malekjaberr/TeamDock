@@ -11,9 +11,10 @@ public class Workspace
 
     private Workspace() { }
 
-    public static Workspace Create(string name, string? description)
+    public static (Workspace Workspace, WorkspaceMembership OwnerMembership) Create(
+    string name, string? description, Guid ownerId)
     {
-        return new Workspace
+        var workspace = new Workspace
         {
             Id = Guid.CreateVersion7(),
             Name = name.Trim(),
@@ -21,5 +22,9 @@ public class Workspace
             CreatedAt = DateTime.UtcNow,
             IsArchived = false
         };
+
+        var membership = WorkspaceMembership.Create(workspace.Id, ownerId, WorkspaceRole.Owner);
+
+        return (workspace, membership);
     }
 }

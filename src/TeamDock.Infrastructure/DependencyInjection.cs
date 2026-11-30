@@ -53,6 +53,9 @@ public static class DependencyInjection
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
+        services.AddScoped<IApplicationDbContext>(sp =>
+        sp.GetRequiredService<ApplicationDbContext>());
+
         return services;
     }
 }
