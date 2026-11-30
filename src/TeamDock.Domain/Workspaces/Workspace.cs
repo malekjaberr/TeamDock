@@ -1,3 +1,5 @@
+using TeamDock.Domain.Common;
+
 namespace TeamDock.Domain.Workspaces;
 
 public class Workspace
@@ -26,5 +28,20 @@ public class Workspace
         var membership = WorkspaceMembership.Create(workspace.Id, ownerId, WorkspaceRole.Owner);
 
         return (workspace, membership);
+    }
+    public void Update(string name, string? description)
+    {
+        if (IsArchived)
+            throw new DomainException("Archived workspaces cannot be modified.");
+
+        Name = name.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    }
+    public void Archive()
+    {
+        if (IsArchived)
+            throw new DomainException("Workspace is already archived.");
+
+        IsArchived = true;
     }
 }

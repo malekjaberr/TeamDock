@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using TeamDock.Application.Common.Exceptions;
+using TeamDock.Domain.Common;
 
 namespace TeamDock.Api.Middleware;
 
@@ -26,6 +27,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             ForbiddenException ex => CreateProblem(StatusCodes.Status403Forbidden, "Forbidden", ex.Message),
             ConflictException ex => CreateProblem(StatusCodes.Status409Conflict, "Conflict", ex.Message),
             UnauthorizedException ex => CreateProblem(StatusCodes.Status401Unauthorized, "Unauthorized", ex.Message),
+            DomainException ex => CreateProblem(StatusCodes.Status409Conflict, "Business rule violation", ex.Message), 
             _ => null
         };
 
