@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TeamDock.Infrastructure.Identity;
+using TeamDock.Domain.Workspaces;
 
 namespace TeamDock.Infrastructure.Persistence;
 
@@ -12,6 +13,8 @@ public class ApplicationDbContext
         : base(options)
     {
     }
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
