@@ -62,4 +62,15 @@ public class IdentityService : IIdentityService
 
         return new LoginUserResult(LoginStatus.Succeeded, user.Id, user.Email, user.DisplayName);
     }
+    public async Task<UserProfileResult?> GetProfileAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+
+        return user is null
+            ? null
+            : new UserProfileResult(user.Id, user.Email!, user.DisplayName);
+    }
+
 }

@@ -15,6 +15,8 @@ public record LoginUserResult(
     string? Email,
     string? DisplayName);
 
+public record UserProfileResult(Guid UserId, string Email, string DisplayName);
+
 public interface IIdentityService
 {
     Task<RegisterUserResult> RegisterAsync(
@@ -27,4 +29,6 @@ public interface IIdentityService
         string email,
         string password,
         CancellationToken cancellationToken);
+
+    Task<UserProfileResult?> GetProfileAsync(Guid userId, CancellationToken cancellationToken);
 }
