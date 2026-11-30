@@ -73,4 +73,20 @@ public class IdentityService : IIdentityService
             : new UserProfileResult(user.Id, user.Email!, user.DisplayName);
     }
 
+    public async Task<bool> UpdateDisplayNameAsync(
+    Guid userId,
+    string displayName,
+    CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null)
+            return false;
+
+        user.DisplayName = displayName;
+
+        var result = await _userManager.UpdateAsync(user);
+        return result.Succeeded;
+    }
+
 }

@@ -30,5 +30,11 @@ public interface IIdentityService
         string password,
         CancellationToken cancellationToken);
 
-    Task<UserProfileResult?> GetProfileAsync(Guid userId, CancellationToken cancellationToken);
+    Task<UserProfileResult?> GetProfileAsync(Guid userId,
+     CancellationToken cancellationToken);
+
+    Task<bool> UpdateDisplayNameAsync(
+    Guid userId,
+    string displayName,
+    CancellationToken cancellationToken);
 }
