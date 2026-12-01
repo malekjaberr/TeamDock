@@ -44,4 +44,20 @@ public class Workspace
 
         IsArchived = true;
     }
+    public WorkspaceMembership AddMember(Guid userId)
+    {
+        if (IsArchived)
+            throw new DomainException("Archived workspaces cannot be modified.");
+
+        return WorkspaceMembership.Create(Id, userId, WorkspaceRole.Member);
+    }
+
+    public void EnsureMemberCanBeRemoved(WorkspaceMembership membership)
+    {
+        if (IsArchived)
+            throw new DomainException("Archived workspaces cannot be modified.");
+
+        if (membership.Role == WorkspaceRole.Owner)
+            throw new DomainException("The workspace owner cannot be removed.");
+    }
 }

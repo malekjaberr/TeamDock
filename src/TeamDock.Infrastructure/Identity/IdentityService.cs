@@ -102,5 +102,15 @@ public class IdentityService : IIdentityService
             .Select(u => new UserProfileResult(u.Id, u.Email!, u.DisplayName))
             .ToDictionaryAsync(u => u.UserId, cancellationToken);
     }
+    public async Task<UserProfileResult?> FindByEmailAsync(
+    string email,
+    CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByEmailAsync(email);
+
+        return user is null
+            ? null
+            : new UserProfileResult(user.Id, user.Email!, user.DisplayName);
+    }
 
 }
