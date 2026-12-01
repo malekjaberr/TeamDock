@@ -37,4 +37,8 @@ public interface IIdentityService
     Guid userId,
     string displayName,
     CancellationToken cancellationToken);
+    
+    Task<IReadOnlyDictionary<Guid, UserProfileResult>> GetUsersByIdsAsync(
+    IEnumerable<Guid> userIds,
+    CancellationToken cancellationToken);
 }

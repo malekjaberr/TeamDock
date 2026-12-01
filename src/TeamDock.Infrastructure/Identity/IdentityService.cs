@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using TeamDock.Application.Common.Abstractions;
 
 namespace TeamDock.Infrastructure.Identity;
@@ -87,6 +88,19 @@ public class IdentityService : IIdentityService
 
         var result = await _userManager.UpdateAsync(user);
         return result.Succeeded;
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, UserProfileResult>> GetUsersByIdsAsync(
+    IEnumerable<Guid> userIds,
+    CancellationToken cancellationToken)
+    {
+        var ids = userIds.Distinct().ToList();
+
+        return await _userManager.Users
+            .AsNoTracking()
+            .Where(u => ids.Contains(u.Id))
+            .Select(u => new UserProfileResult(u.Id, u.Email!, u.DisplayName))
+            .ToDictionaryAsync(u => u.UserId, cancellationToken);
     }
 
 }
