@@ -5,6 +5,7 @@ using TeamDock.Infrastructure.Identity;
 using TeamDock.Domain.Workspaces;
 using TeamDock.Application.Common.Abstractions;
 using TeamDock.Application.Common.Exceptions;
+using TeamDock.Domain.Projects;
 
 namespace TeamDock.Infrastructure.Persistence;
 
@@ -17,6 +18,7 @@ public class ApplicationDbContext
     }
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WorkspaceMembership> WorkspaceMemberships => Set<WorkspaceMembership>();
+    public DbSet<Project> Projects => Set<Project>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

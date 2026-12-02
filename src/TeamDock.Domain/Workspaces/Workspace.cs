@@ -1,4 +1,5 @@
 using TeamDock.Domain.Common;
+using TeamDock.Domain.Projects;
 
 namespace TeamDock.Domain.Workspaces;
 
@@ -59,5 +60,16 @@ public class Workspace
 
         if (membership.Role == WorkspaceRole.Owner)
             throw new DomainException("The workspace owner cannot be removed.");
+    }
+    public Project CreateProject(
+    string name,
+    string? description,
+    ProjectStatus status,
+    DateTime? deadline)
+    {
+        if (IsArchived)
+            throw new DomainException("Archived workspaces cannot receive new projects.");
+
+        return Project.Create(Id, name, description, status, deadline);
     }
 }

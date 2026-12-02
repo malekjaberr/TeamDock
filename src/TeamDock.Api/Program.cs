@@ -8,16 +8,13 @@ using TeamDock.Application.Common.Abstractions;
 
 
 
-
-
-
-
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter()));
+
 builder.Services.AddOpenApi();
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
@@ -29,6 +26,8 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+
+
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
