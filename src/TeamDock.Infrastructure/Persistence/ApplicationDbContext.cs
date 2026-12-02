@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using TeamDock.Infrastructure.Identity;
 using TeamDock.Domain.Workspaces;
 using TeamDock.Application.Common.Abstractions;
+using TeamDock.Application.Common.Exceptions;
 
 namespace TeamDock.Infrastructure.Persistence;
 
@@ -24,4 +25,17 @@ public class ApplicationDbContext
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
     }
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+{
+    try
+    {
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+    catch (DbUpdateException ex)
+        when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
+    {
+        throw new ConflictException("The resource already exists.");
+    }
+}
 }

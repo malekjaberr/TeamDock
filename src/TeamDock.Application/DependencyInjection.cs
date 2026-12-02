@@ -18,11 +18,15 @@ public static class DependencyInjection
         {
             cfg.RegisterServicesFromAssembly(assembly);
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            cfg.AddOpenBehavior(typeof(WorkspaceAuthorizationBehavior<,>));
         });
 
         services.AddValidatorsFromAssembly(assembly);
 
         services.AddScoped<IWorkspaceAccess, WorkspaceAccess>();
+
+        services.AddScoped<IWorkspaceContext, WorkspaceContext>();
 
         return services;
     }

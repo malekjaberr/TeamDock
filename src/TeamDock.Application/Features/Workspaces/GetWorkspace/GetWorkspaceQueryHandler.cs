@@ -9,19 +9,19 @@ namespace TeamDock.Application.Features.Workspaces.GetWorkspace;
 public class GetWorkspaceQueryHandler : IRequestHandler<GetWorkspaceQuery, WorkspaceResponse>
 {
     private readonly IApplicationDbContext _db;
-    private readonly IWorkspaceAccess _access;
+    private readonly IWorkspaceContext _context;
 
-    public GetWorkspaceQueryHandler(IApplicationDbContext db, IWorkspaceAccess access)
+    public GetWorkspaceQueryHandler(IApplicationDbContext db, IWorkspaceContext context)
     {
         _db = db;
-        _access = access;
+        _context = context;
     }
 
     public async Task<WorkspaceResponse> Handle(
         GetWorkspaceQuery request,
         CancellationToken cancellationToken)
     {
-        var membership = await _access.RequireMemberAsync(request.WorkspaceId, cancellationToken);
+        var membership = _context.Membership;
 
         var workspace = await _db.Workspaces
             .AsNoTracking()
