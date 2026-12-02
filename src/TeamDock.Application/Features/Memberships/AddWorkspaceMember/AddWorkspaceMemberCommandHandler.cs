@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using TeamDock.Application.Common.Abstractions;
 using TeamDock.Application.Common.Exceptions;
 using TeamDock.Application.Features.Memberships.GetWorkspaceMembers;
-using TeamDock.Domain.Workspaces;
 
 namespace TeamDock.Application.Features.Memberships.AddWorkspaceMember;
 
@@ -11,16 +10,16 @@ public class AddWorkspaceMemberCommandHandler
     : IRequestHandler<AddWorkspaceMemberCommand, MemberResponse>
 {
     private readonly IApplicationDbContext _db;
-    private readonly ICurrentUser _currentUser;
+    private readonly IWorkspaceAccess _access;
     private readonly IIdentityService _identityService;
 
     public AddWorkspaceMemberCommandHandler(
         IApplicationDbContext db,
-        ICurrentUser currentUser,
+        IWorkspaceAccess access,
         IIdentityService identityService)
     {
         _db = db;
-        _currentUser = currentUser;
+        _access = access;
         _identityService = identityService;
     }
 
@@ -28,18 +27,7 @@ public class AddWorkspaceMemberCommandHandler
         AddWorkspaceMemberCommand request,
         CancellationToken cancellationToken)
     {
-        var userId = _currentUser.UserId
-            ?? throw new UnauthorizedException("Authentication is required.");
-
-        var myMembership = await _db.WorkspaceMemberships
-            .AsNoTracking()
-            .FirstOrDefaultAsync(
-                m => m.WorkspaceId == request.WorkspaceId && m.UserId == userId,
-                cancellationToken)
-            ?? throw new NotFoundException("Workspace not found.");
-
-        if (myMembership.Role != WorkspaceRole.Owner)
-            throw new ForbiddenException("Only the workspace owner can add members.");
+        await _access.RequireOwnerAsync(request.WorkspaceId, cancellationToken);
 
         var workspace = await _db.Workspaces
             .FirstOrDefaultAsync(w => w.Id == request.WorkspaceId, cancellationToken)

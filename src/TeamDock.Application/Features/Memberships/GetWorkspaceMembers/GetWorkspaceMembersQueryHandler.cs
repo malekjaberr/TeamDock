@@ -1,7 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using TeamDock.Application.Common.Abstractions;
-using TeamDock.Application.Common.Exceptions;
 
 namespace TeamDock.Application.Features.Memberships.GetWorkspaceMembers;
 
@@ -9,16 +8,16 @@ public class GetWorkspaceMembersQueryHandler
     : IRequestHandler<GetWorkspaceMembersQuery, IReadOnlyList<MemberResponse>>
 {
     private readonly IApplicationDbContext _db;
-    private readonly ICurrentUser _currentUser;
+    private readonly IWorkspaceAccess _access;
     private readonly IIdentityService _identityService;
 
     public GetWorkspaceMembersQueryHandler(
         IApplicationDbContext db,
-        ICurrentUser currentUser,
+        IWorkspaceAccess access,
         IIdentityService identityService)
     {
         _db = db;
-        _currentUser = currentUser;
+        _access = access;
         _identityService = identityService;
     }
 
@@ -26,17 +25,7 @@ public class GetWorkspaceMembersQueryHandler
         GetWorkspaceMembersQuery request,
         CancellationToken cancellationToken)
     {
-        var userId = _currentUser.UserId
-            ?? throw new UnauthorizedException("Authentication is required.");
-
-        var isMember = await _db.WorkspaceMemberships
-            .AsNoTracking()
-            .AnyAsync(
-                m => m.WorkspaceId == request.WorkspaceId && m.UserId == userId,
-                cancellationToken);
-
-        if (!isMember)
-            throw new NotFoundException("Workspace not found.");
+        await _access.RequireMemberAsync(request.WorkspaceId, cancellationToken);
 
         var memberships = await _db.WorkspaceMemberships
             .AsNoTracking()

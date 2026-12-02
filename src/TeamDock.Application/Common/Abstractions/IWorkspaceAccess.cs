@@ -1,0 +1,12 @@
+using TeamDock.Domain.Workspaces;
+
+namespace TeamDock.Application.Common.Abstractions;
+
+public interface IWorkspaceAccess
+{
+    Task<WorkspaceMembership> RequireMemberAsync(
+        Guid workspaceId, CancellationToken cancellationToken);
+
+    Task<WorkspaceMembership> RequireOwnerAsync(
+        Guid workspaceId, CancellationToken cancellationToken);
+}

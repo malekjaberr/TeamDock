@@ -2,7 +2,9 @@ using System.Reflection;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using TeamDock.Application.Common.Abstractions;
 using TeamDock.Application.Common.Behaviors;
+using TeamDock.Application.Common.Security;
 
 namespace TeamDock.Application;
 
@@ -19,6 +21,8 @@ public static class DependencyInjection
         });
 
         services.AddValidatorsFromAssembly(assembly);
+
+        services.AddScoped<IWorkspaceAccess, WorkspaceAccess>();
 
         return services;
     }
