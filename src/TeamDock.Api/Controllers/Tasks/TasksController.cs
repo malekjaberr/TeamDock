@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamDock.Application.Features.Tasks.CreateTask;
 using TeamDock.Application.Features.Tasks.GetTask;
+using TeamDock.Application.Features.Tasks.UpdateTask;
 
 namespace TeamDock.Api.Controllers.Tasks;
 
@@ -25,6 +26,26 @@ public class TasksController : ControllerBase
     public async Task<IActionResult> GetById(Guid taskId, CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetTaskQuery(taskId), cancellationToken);
+        return Ok(response);
+    }
+
+
+    [HttpPut("{taskId:guid}")]
+    [ProducesResponseType(typeof(TaskResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(
+    Guid taskId,
+    UpdateTaskRequest request,
+    CancellationToken cancellationToken)
+    {
+        var command = new UpdateTaskCommand(
+            taskId, request.Title, request.Description,
+            request.Status, request.Priority, request.DueDate);
+
+        var response = await _sender.Send(command, cancellationToken);
         return Ok(response);
     }
 }

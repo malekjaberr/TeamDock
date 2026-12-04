@@ -35,4 +35,17 @@ public class TaskItem
             DueDate = dueDate
         };
     }
+    public void Update(
+    string title,
+    string? description,
+    TaskItemStatus status,
+    TaskItemPriority priority,
+    DateTime? dueDate)
+    {
+        Title = title.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        Status = status;
+        Priority = priority;
+        DueDate = dueDate;
+    }
 }

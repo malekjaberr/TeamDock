@@ -71,4 +71,12 @@ public class Project
 
         return TaskItem.Create(Id, title, description, priority, assigneeUserId, dueDate);
     }
+    public void EnsureTasksCanBeModified(bool workspaceIsArchived)
+    {
+        if (workspaceIsArchived)
+            throw new DomainException("Archived workspaces cannot be modified.");
+
+        if (IsArchived)
+            throw new DomainException("Archived projects cannot be modified.");
+    }
 }
