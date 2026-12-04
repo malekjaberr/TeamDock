@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamDock.Application.Features.Projects.CreateProject;
 using TeamDock.Application.Features.Projects.GetProject;
+using TeamDock.Application.Features.Projects.UpdateProject;
 
 namespace TeamDock.Api.Controllers.Projects;
 
@@ -25,6 +26,24 @@ public class ProjectDetailsController : ControllerBase
     public async Task<IActionResult> GetById(Guid projectId, CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetProjectQuery(projectId), cancellationToken);
+        return Ok(response);
+    }
+
+    [HttpPut("{projectId:guid}")]
+    [ProducesResponseType(typeof(ProjectResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(
+    Guid projectId,
+    UpdateProjectRequest request,
+    CancellationToken cancellationToken)
+    {
+        var command = new UpdateProjectCommand(
+            projectId, request.Name, request.Description, request.Status, request.Deadline);
+
+        var response = await _sender.Send(command, cancellationToken);
         return Ok(response);
     }
 }
