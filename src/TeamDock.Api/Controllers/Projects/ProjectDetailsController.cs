@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TeamDock.Application.Features.Projects.ArchiveProject;
 using TeamDock.Application.Features.Projects.CreateProject;
 using TeamDock.Application.Features.Projects.GetProject;
 using TeamDock.Application.Features.Projects.UpdateProject;
@@ -44,6 +45,18 @@ public class ProjectDetailsController : ControllerBase
             projectId, request.Name, request.Description, request.Status, request.Deadline);
 
         var response = await _sender.Send(command, cancellationToken);
+        return Ok(response);
+    }
+
+    [HttpPost("{projectId:guid}/archive")]
+    [ProducesResponseType(typeof(ProjectResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Archive(Guid projectId, CancellationToken cancellationToken)
+    {
+        var response = await _sender.Send(new ArchiveProjectCommand(projectId), cancellationToken);
         return Ok(response);
     }
 }
