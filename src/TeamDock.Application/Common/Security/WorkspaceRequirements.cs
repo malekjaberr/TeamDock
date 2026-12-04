@@ -16,3 +16,10 @@ public interface IProjectRequest
 public interface IRequireProjectMember : IProjectRequest { }
 
 public interface IRequireProjectOwner : IProjectRequest { }
+
+
+public interface ITaskRequest
+{
+    Guid TaskId { get; }
+}
+public interface IRequireTaskMember : ITaskRequest { }

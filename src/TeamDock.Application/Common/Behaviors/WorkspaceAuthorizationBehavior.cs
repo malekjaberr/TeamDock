@@ -32,7 +32,7 @@ public class WorkspaceAuthorizationBehavior<TRequest, TResponse>
             var membership = await _access.RequireMemberAsync(memberRequest.WorkspaceId, cancellationToken);
             _context.Set(membership);
         }
-        
+
         if (request is IRequireProjectOwner projectOwner)
         {
             var membership = await _access.RequireProjectOwnerAsync(projectOwner.ProjectId, cancellationToken);
@@ -41,6 +41,12 @@ public class WorkspaceAuthorizationBehavior<TRequest, TResponse>
         else if (request is IRequireProjectMember projectMember)
         {
             var membership = await _access.RequireProjectMemberAsync(projectMember.ProjectId, cancellationToken);
+            _context.Set(membership);
+        }
+
+        if (request is IRequireTaskMember taskMember)
+        {
+            var membership = await _access.RequireTaskMemberAsync(taskMember.TaskId, cancellationToken);
             _context.Set(membership);
         }
 

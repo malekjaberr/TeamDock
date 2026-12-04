@@ -15,4 +15,6 @@ public interface IWorkspaceAccess
 
     Task<WorkspaceMembership> RequireProjectOwnerAsync(
         Guid projectId, CancellationToken cancellationToken);
+    Task<WorkspaceMembership> RequireTaskMemberAsync(
+        Guid taskId, CancellationToken cancellationToken);
 }

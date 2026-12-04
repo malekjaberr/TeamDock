@@ -66,4 +66,17 @@ public class WorkspaceAccess : IWorkspaceAccess
 
         return await RequireOwnerAsync(workspaceId, cancellationToken);
     }
+
+    public async Task<WorkspaceMembership> RequireTaskMemberAsync(
+    Guid taskId, CancellationToken cancellationToken)
+    {
+        var workspaceId = await _db.Tasks
+            .AsNoTracking()
+            .Where(t => t.Id == taskId)
+            .Join(_db.Projects, t => t.ProjectId, p => p.Id, (t, p) => (Guid?)p.WorkspaceId)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Task not found.");
+
+        return await RequireMemberAsync(workspaceId, cancellationToken);
+    }
 }
