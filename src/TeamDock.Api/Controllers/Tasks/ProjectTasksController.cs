@@ -36,9 +36,13 @@ public class ProjectTasksController : ControllerBase
             request.Priority, request.AssigneeUserId, request.DueDate);
 
         var response = await _sender.Send(command, cancellationToken);
-        return StatusCode(StatusCodes.Status201Created, response);
+        return CreatedAtAction(
+    nameof(TasksController.GetById),
+    "Tasks",
+    new { taskId = response.Id },
+    response);
     }
-    
+
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<TaskResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
