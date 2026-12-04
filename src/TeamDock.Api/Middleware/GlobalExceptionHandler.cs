@@ -28,6 +28,7 @@ public class GlobalExceptionHandler : IExceptionHandler
             ConflictException ex => CreateProblem(StatusCodes.Status409Conflict, "Conflict", ex.Message),
             UnauthorizedException ex => CreateProblem(StatusCodes.Status401Unauthorized, "Unauthorized", ex.Message),
             DomainException ex => CreateProblem(StatusCodes.Status409Conflict, "Business rule violation", ex.Message), 
+            BadRequestException ex => CreateProblem(StatusCodes.Status400BadRequest, "Bad request", ex.Message),
             _ => null
         };
 

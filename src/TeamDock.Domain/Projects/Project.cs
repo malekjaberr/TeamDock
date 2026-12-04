@@ -1,4 +1,5 @@
 using TeamDock.Domain.Common;
+using TeamDock.Domain.Tasks;
 
 namespace TeamDock.Domain.Projects;
 
@@ -52,5 +53,22 @@ public class Project
             throw new DomainException("Project is already archived.");
 
         IsArchived = true;
+    }
+
+    public TaskItem CreateTask(
+    string title,
+    string? description,
+    TaskItemPriority priority,
+    Guid? assigneeUserId,
+    DateTime? dueDate,
+    bool workspaceIsArchived)
+    {
+        if (workspaceIsArchived)
+            throw new DomainException("Archived workspaces cannot receive new tasks.");
+
+        if (IsArchived)
+            throw new DomainException("Archived projects cannot receive new tasks.");
+
+        return TaskItem.Create(Id, title, description, priority, assigneeUserId, dueDate);
     }
 }
