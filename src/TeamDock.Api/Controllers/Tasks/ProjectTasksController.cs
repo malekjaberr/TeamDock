@@ -1,7 +1,10 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TeamDock.Application.Common.Models;
 using TeamDock.Application.Features.Tasks.CreateTask;
+using TeamDock.Application.Features.Tasks.GetTasks;
+using TeamDock.Domain.Tasks;
 
 namespace TeamDock.Api.Controllers.Tasks;
 
@@ -34,5 +37,30 @@ public class ProjectTasksController : ControllerBase
 
         var response = await _sender.Send(command, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
+    }
+    
+    [HttpGet]
+    [ProducesResponseType(typeof(PagedResult<TaskResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAll(
+    Guid projectId,
+    [FromQuery] TaskItemStatus? status,
+    [FromQuery] TaskItemPriority? priority,
+    [FromQuery] Guid? assigneeUserId,
+    [FromQuery] string? search,
+    [FromQuery] TaskSortBy sortBy = TaskSortBy.CreatedAt,
+    [FromQuery] bool descending = true,
+    [FromQuery] int page = 1,
+    [FromQuery] int pageSize = 20,
+    CancellationToken cancellationToken = default)
+    {
+        var query = new GetTasksQuery(
+            projectId, status, priority, assigneeUserId, search,
+            sortBy, descending, page, pageSize);
+
+        var response = await _sender.Send(query, cancellationToken);
+        return Ok(response);
     }
 }
