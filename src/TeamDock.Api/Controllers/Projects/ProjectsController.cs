@@ -35,7 +35,10 @@ public class ProjectsController : ControllerBase
             workspaceId, request.Name, request.Description, request.Status, request.Deadline);
 
         var response = await _sender.Send(command, cancellationToken);
-        return StatusCode(StatusCodes.Status201Created, response);
+        return CreatedAtAction(nameof(ProjectDetailsController.GetById),
+                               "ProjectDetails",
+                                new { workspaceId, projectId = response.Id },
+                                response);
     }
 
     [HttpGet]

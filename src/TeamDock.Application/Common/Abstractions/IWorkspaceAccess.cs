@@ -9,4 +9,10 @@ public interface IWorkspaceAccess
 
     Task<WorkspaceMembership> RequireOwnerAsync(
         Guid workspaceId, CancellationToken cancellationToken);
+
+    Task<WorkspaceMembership> RequireProjectMemberAsync(
+       Guid projectId, CancellationToken cancellationToken);
+
+    Task<WorkspaceMembership> RequireProjectOwnerAsync(
+        Guid projectId, CancellationToken cancellationToken);
 }

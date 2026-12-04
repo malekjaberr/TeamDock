@@ -7,3 +7,12 @@ public interface IWorkspaceRequest
 
 public interface IRequireWorkspaceMember : IWorkspaceRequest { }
 public interface IRequireWorkspaceOwner : IWorkspaceRequest { }
+
+public interface IProjectRequest
+{
+    Guid ProjectId { get; }
+}
+
+public interface IRequireProjectMember : IProjectRequest { }
+
+public interface IRequireProjectOwner : IProjectRequest { }

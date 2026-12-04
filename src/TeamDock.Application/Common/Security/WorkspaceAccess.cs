@@ -40,4 +40,30 @@ public class WorkspaceAccess : IWorkspaceAccess
 
         return membership;
     }
+
+    public async Task<WorkspaceMembership> RequireProjectMemberAsync(
+    Guid projectId, CancellationToken cancellationToken)
+    {
+        var workspaceId = await _db.Projects
+            .AsNoTracking()
+            .Where(p => p.Id == projectId)
+            .Select(p => (Guid?)p.WorkspaceId)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Project not found.");
+
+        return await RequireMemberAsync(workspaceId, cancellationToken);
+    }
+
+    public async Task<WorkspaceMembership> RequireProjectOwnerAsync(
+        Guid projectId, CancellationToken cancellationToken)
+    {
+        var workspaceId = await _db.Projects
+            .AsNoTracking()
+            .Where(p => p.Id == projectId)
+            .Select(p => (Guid?)p.WorkspaceId)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Project not found.");
+
+        return await RequireOwnerAsync(workspaceId, cancellationToken);
+    }
 }
