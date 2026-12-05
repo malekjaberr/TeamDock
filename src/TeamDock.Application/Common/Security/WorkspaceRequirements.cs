@@ -23,3 +23,11 @@ public interface ITaskRequest
     Guid TaskId { get; }
 }
 public interface IRequireTaskMember : ITaskRequest { }
+
+public interface ICommentRequest
+{
+    Guid CommentId { get; }
+}
+
+
+public interface IRequireCommentMember : ICommentRequest { }

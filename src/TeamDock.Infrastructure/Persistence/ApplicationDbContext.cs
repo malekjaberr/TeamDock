@@ -7,6 +7,7 @@ using TeamDock.Application.Common.Abstractions;
 using TeamDock.Application.Common.Exceptions;
 using TeamDock.Domain.Projects;
 using TeamDock.Domain.Tasks;
+using TeamDock.Domain.Comments;
 
 namespace TeamDock.Infrastructure.Persistence;
 
@@ -21,6 +22,7 @@ public class ApplicationDbContext
     public DbSet<WorkspaceMembership> WorkspaceMemberships => Set<WorkspaceMembership>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<Comment> Comments => Set<Comment>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

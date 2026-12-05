@@ -50,6 +50,12 @@ public class WorkspaceAuthorizationBehavior<TRequest, TResponse>
             _context.Set(membership);
         }
 
+        if (request is IRequireCommentMember commentMember)
+        {
+            var membership = await _access.RequireCommentMemberAsync(commentMember.CommentId, cancellationToken);
+            _context.Set(membership);
+        }
+
         return await next();
     }
 }

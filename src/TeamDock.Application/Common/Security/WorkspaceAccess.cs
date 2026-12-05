@@ -79,4 +79,18 @@ public class WorkspaceAccess : IWorkspaceAccess
 
         return await RequireMemberAsync(workspaceId, cancellationToken);
     }
+
+    public async Task<WorkspaceMembership> RequireCommentMemberAsync(
+    Guid commentId, CancellationToken cancellationToken)
+    {
+        var workspaceId = await _db.Comments
+            .AsNoTracking()
+            .Where(c => c.Id == commentId)
+            .Join(_db.Tasks, c => c.TaskId, t => t.Id, (c, t) => t.ProjectId)
+            .Join(_db.Projects, projectId => projectId, p => p.Id, (projectId, p) => (Guid?)p.WorkspaceId)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Comment not found.");
+
+        return await RequireMemberAsync(workspaceId, cancellationToken);
+    }
 }
