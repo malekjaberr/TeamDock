@@ -52,7 +52,7 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
-app.UseForwardedHeaders();      
+app.UseForwardedHeaders();
 
 app.UseExceptionHandler();
 
@@ -66,8 +66,11 @@ else
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
-app.UseCors(CorsExtensions.PolicyName); 
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
+app.UseCors(CorsExtensions.PolicyName);
 
 app.UseAuthentication();
 app.UseAuthorization();
