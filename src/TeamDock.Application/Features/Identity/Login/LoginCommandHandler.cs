@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
 using TeamDock.Application.Common.Abstractions;
 using TeamDock.Application.Common.Exceptions;
 
@@ -8,13 +9,16 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
 {
     private readonly IIdentityService _identityService;
     private readonly IJwtTokenGenerator _tokenGenerator;
+    private readonly ILogger<LoginCommandHandler> _logger;
 
     public LoginCommandHandler(
         IIdentityService identityService,
-        IJwtTokenGenerator tokenGenerator)
+        IJwtTokenGenerator tokenGenerator,
+        ILogger<LoginCommandHandler> logger)
     {
         _identityService = identityService;
         _tokenGenerator = tokenGenerator;
+        _logger = logger;
     }
 
     public async Task<LoginResponse> Handle(
@@ -27,7 +31,10 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
             cancellationToken);
 
         if (result.Status == LoginStatus.LockedOut)
+        {
+            _logger.LogWarning("Login attempt on locked-out account");
             throw new ForbiddenException("Account is temporarily locked. Try again later.");
+        }
 
         if (result.Status != LoginStatus.Succeeded)
             throw new UnauthorizedException("Invalid email or password.");
