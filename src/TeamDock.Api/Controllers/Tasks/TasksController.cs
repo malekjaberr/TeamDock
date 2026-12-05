@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamDock.Application.Features.Tasks.AssignTask;
 using TeamDock.Application.Features.Tasks.CreateTask;
+using TeamDock.Application.Features.Tasks.DeleteTask;
 using TeamDock.Application.Features.Tasks.GetTask;
 using TeamDock.Application.Features.Tasks.UpdateTask;
 
@@ -64,5 +65,15 @@ public class TasksController : ControllerBase
         var response = await _sender.Send(
             new AssignTaskCommand(taskId, request.AssigneeUserId), cancellationToken);
         return Ok(response);
+    }
+    [HttpDelete("{taskId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(Guid taskId, CancellationToken cancellationToken)
+    {
+        await _sender.Send(new DeleteTaskCommand(taskId), cancellationToken);
+        return NoContent();
     }
 }

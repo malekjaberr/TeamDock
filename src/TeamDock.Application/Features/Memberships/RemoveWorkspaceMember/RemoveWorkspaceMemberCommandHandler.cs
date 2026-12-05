@@ -8,20 +8,16 @@ namespace TeamDock.Application.Features.Memberships.RemoveWorkspaceMember;
 public class RemoveWorkspaceMemberCommandHandler : IRequestHandler<RemoveWorkspaceMemberCommand>
 {
     private readonly IApplicationDbContext _db;
-    private readonly IWorkspaceAccess _access;
 
-    public RemoveWorkspaceMemberCommandHandler(IApplicationDbContext db, IWorkspaceAccess access)
+    public RemoveWorkspaceMemberCommandHandler(IApplicationDbContext db)
     {
         _db = db;
-        _access = access;
     }
 
     public async Task Handle(
         RemoveWorkspaceMemberCommand request,
         CancellationToken cancellationToken)
     {
-        await _access.RequireOwnerAsync(request.WorkspaceId, cancellationToken);
-
         var workspace = await _db.Workspaces
             .FirstOrDefaultAsync(w => w.Id == request.WorkspaceId, cancellationToken)
             ?? throw new NotFoundException("Workspace not found.");
@@ -33,6 +29,15 @@ public class RemoveWorkspaceMemberCommandHandler : IRequestHandler<RemoveWorkspa
             ?? throw new NotFoundException("Member not found.");
 
         workspace.EnsureMemberCanBeRemoved(target);
+
+        var assignedTasks = await _db.Tasks
+            .Where(t => t.AssigneeUserId == request.TargetUserId
+                        && _db.Projects.Any(p => p.Id == t.ProjectId
+                                                 && p.WorkspaceId == request.WorkspaceId))
+            .ToListAsync(cancellationToken);
+
+        foreach (var task in assignedTasks)
+            task.AssignTo(null);
 
         _db.WorkspaceMemberships.Remove(target);
         await _db.SaveChangesAsync(cancellationToken);
