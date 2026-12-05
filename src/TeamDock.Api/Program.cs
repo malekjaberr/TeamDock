@@ -5,6 +5,8 @@ using Scalar.AspNetCore;
 using TeamDock.Api.Extensions;
 using TeamDock.Api.Services;
 using TeamDock.Application.Common.Abstractions;
+using TeamDock.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 
 
@@ -32,6 +34,10 @@ builder.Services.AddProblemDetails();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ApplicationDbContext>("database", tags: new[] { "ready" });
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -46,6 +52,16 @@ app.UseExceptionHandler();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false
+});
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+});
 
 app.UseRateLimiter();
 
