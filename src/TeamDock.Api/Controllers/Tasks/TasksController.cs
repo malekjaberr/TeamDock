@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TeamDock.Application.Features.Tasks.AssignTask;
 using TeamDock.Application.Features.Tasks.CreateTask;
 using TeamDock.Application.Features.Tasks.GetTask;
 using TeamDock.Application.Features.Tasks.UpdateTask;
@@ -46,6 +47,22 @@ public class TasksController : ControllerBase
             request.Status, request.Priority, request.DueDate);
 
         var response = await _sender.Send(command, cancellationToken);
+        return Ok(response);
+    }
+
+    [HttpPut("{taskId:guid}/assignee")]
+    [ProducesResponseType(typeof(TaskResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Assign(
+    Guid taskId,
+    AssignTaskRequest request,
+    CancellationToken cancellationToken)
+    {
+        var response = await _sender.Send(
+            new AssignTaskCommand(taskId, request.AssigneeUserId), cancellationToken);
         return Ok(response);
     }
 }

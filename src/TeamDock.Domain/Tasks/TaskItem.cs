@@ -48,4 +48,9 @@ public class TaskItem
         Priority = priority;
         DueDate = dueDate;
     }
+
+    public void AssignTo(Guid? assigneeUserId)
+    {
+        AssigneeUserId = assigneeUserId;
+    }
 }
