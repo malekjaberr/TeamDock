@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme {
+  /* 60%: الأسود */
+  --color-ink-950: #0a0a0b;
+  --color-ink-900: #141416;
+  --color-ink-800: #1c1c1f;
+  --color-ink-700: #2a2a2e;
+
+  /* 30%: الأحمر */
+  --color-brand-700: #8f0f1b;
+  --color-brand-500: #e11d2e;
+  --color-brand-400: #ff5a68;
+
+  /* 10%: الكهرماني */
+  --color-accent-500: #f5a524;
+
+  /* النصوص */
+  --color-fg: #f4f4f5;
+  --color-fg-muted: #a1a1aa;
+
+  /* الخطوط */
+  --font-display: "Space Grotesk", sans-serif;
+  --font-sans: "Inter", sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink-950);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-500);
+  outline-offset: 2px;
+}
