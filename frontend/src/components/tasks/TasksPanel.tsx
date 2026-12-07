@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   keepPreviousData, useMutation, useQueries, useQuery, useQueryClient,
 } from '@tanstack/react-query';
+import { bannerMessage } from '../../api/fieldErrors';
 import { getMembers } from '../../api/members';
 import type { Project } from '../../api/projects';
 import {
@@ -21,8 +22,8 @@ import Modal from '../ui/Modal';
 import Pagination from '../ui/Pagination';
 import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
+import CommentsPanel from './CommentsPanel';
 import TaskForm from './TaskForm';
-import { bannerMessage } from '../../api/fieldErrors';
 
 const LIST_PAGE_SIZE = 10;
 
@@ -37,9 +38,9 @@ const moves: Record<TaskStatus, { label: string; to: TaskStatus }[]> = {
 
 const isOverdue = (t: Task) => !!t.dueDate && t.status !== 'Done' && new Date(t.dueDate) < new Date();
 
-type Props = { project: Project; frozen: boolean };
+type Props = { project: Project; frozen: boolean; isOwner: boolean };
 
-export default function TasksPanel({ project, frozen }: Props) {
+export default function TasksPanel({ project, frozen, isOwner }: Props) {
   const queryClient = useQueryClient();
 
   const [view, setView] = useState<'board' | 'list'>('board');
@@ -355,6 +356,7 @@ export default function TasksPanel({ project, frozen }: Props) {
 
       <Modal
         open={modalOpen}
+        size={editing ? 'lg' : 'md'}
         onClose={() => { setCreating(false); setEditing(null); }}
         title={creating ? 'New task' : frozen ? 'Task details' : 'Edit task'}
       >
@@ -370,6 +372,9 @@ export default function TasksPanel({ project, frozen }: Props) {
           onCancel={() => { setCreating(false); setEditing(null); }}
           onDelete={editing ? () => { remove.reset(); setDeleting(editing); setEditing(null); } : undefined}
         />
+        {editing && (
+          <CommentsPanel key={editing.id} taskId={editing.id} frozen={frozen} isOwner={isOwner} />
+        )}
       </Modal>
 
       <ConfirmModal

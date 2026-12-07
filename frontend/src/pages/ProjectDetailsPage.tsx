@@ -65,7 +65,7 @@ export default function ProjectDetailsPage() {
     );
   }
 
-  if (project.isError || workspace.isError) {
+  if (project.isError || workspace.isError || !project.data || !workspace.data) {
     const err = project.error ?? workspace.error;
     const notFound = err instanceof ApiError && err.status === 404;
     return (
@@ -83,7 +83,7 @@ export default function ProjectDetailsPage() {
   }
 
   const p = project.data;
-  const w = workspace.data!;
+  const w = workspace.data;
   const frozen = p.isArchived || w.isArchived;
   const isOwner = w.role === 'Owner';
   const overdue = p.deadline && p.status !== 'Completed' && new Date(p.deadline) < new Date();
@@ -151,7 +151,7 @@ export default function ProjectDetailsPage() {
         )}
       </Card>
 
-      <TasksPanel project={p} frozen={frozen}/>
+      <TasksPanel project={p} frozen={frozen} isOwner={isOwner} />
 
       {isOwner && !frozen && (
         <Card className="flex flex-col gap-3 border-brand-500/40">
