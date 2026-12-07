@@ -1,0 +1,200 @@
+# TeamDock
+
+![CI](https://github.com/malekjaberr/TeamDock/actions/workflows/ci.yml/badge.svg)
+
+A team collaboration and project management platform. Users organize work in
+shared **workspaces**: they manage members, projects, tasks and task comments,
+with per-workspace roles and strict tenant isolation.
+
+> Portfolio project for a Junior .NET Backend Developer role. It favors
+> correct, secure and maintainable engineering over feature count.
+
+## Features
+
+- **Identity:** registration, login, JWT access tokens, account lockout, rate limiting on auth endpoints
+- **Workspaces:** create, update, archive; roles are per workspace (`Owner`, `Member`)
+- **Members:** owners add registered users by email and remove them
+- **Projects:** status, deadline, search, filters, pagination; archive instead of delete
+- **Tasks:** board and list views, priorities, due dates, assignment, filtering, sorting, pagination
+- **Comments:** per-task discussion; authors edit their own, owners can moderate (delete)
+- **Operations:** health checks, structured JSON logs, explicit CORS, Docker Compose, CI
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Backend | .NET 10, ASP.NET Core Web API, EF Core 10, PostgreSQL 17 |
+| Auth | ASP.NET Core Identity, JWT Bearer |
+| Application | MediatR 12, FluentValidation, pipeline behaviors |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router |
+| Infrastructure | Docker, Docker Compose, Nginx, GitHub Actions |
+
+## Architecture
+
+A **modular monolith** with one database, organized as **vertical slices**
+(one folder per use case: command, validator, handler).
+
+```
+src/TeamDock.Api            controllers, middleware, startup
+src/TeamDock.Application    use cases (CQRS-lite with MediatR), abstractions
+src/TeamDock.Domain         entities and business rules (no framework dependencies)
+src/TeamDock.Infrastructure EF Core, Identity, JWT generation
+frontend/                   React single-page app
+```
+
+Dependencies point inward (`Api -> Application, Infrastructure`;
+`Infrastructure -> Application, Domain`; `Application -> Domain`), enforced by
+project references.
+
+Request flow:
+`HTTP -> Controller -> MediatR -> ValidationBehavior -> WorkspaceAuthorizationBehavior -> Handler -> EF Core`
+
+### Multi-tenancy and authorization
+
+- Requests that touch tenant data are **marked** with an interface
+  (`IRequireWorkspaceMember`, `IRequireWorkspaceOwner`, `IRequireProjectMember`,
+  `IRequireTaskMember`, `IRequireCommentMember`).
+- A pipeline behavior resolves the workspace **from the database** (never from
+  client input) and checks membership and role before the handler runs.
+- Non-members receive `404` (existence is not revealed); members with an
+  insufficient role receive `403`.
+- The user's identity always comes from the signed JWT through `ICurrentUser`.
+- A handler that reads the workspace context without the marker fails loudly
+  instead of silently skipping the check.
+
+## Quick start
+
+Requirements: Docker Desktop.
+
+1. Create a `.env` file in the repository root:
+
+   ```env
+   POSTGRES_DB=teamdock
+   POSTGRES_USER=postgres
+   POSTGRES_PASSWORD=<choose a password>
+   JWT_SECRET_KEY=<random string, at least 32 characters>
+   CORS_ORIGINS=http://localhost:3000
+   ```
+
+2. Start everything:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. Open:
+   - App: http://localhost:3000
+   - API: http://localhost:8080 (`/health/ready`)
+
+Migrations are applied automatically on startup (`Database__MigrateOnStartup`
+is enabled only in Compose). API documentation (Scalar) is served only in the
+`Development` environment.
+
+## Local development
+
+Requirements: .NET 10 SDK, Node 20+, Docker, EF Core tools.
+
+```bash
+# Database only (host port 5433)
+docker compose up -d postgres
+
+# Backend secrets (outside source control)
+cd src/TeamDock.Api
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=<db>;Username=<user>;Password=<password>"
+dotnet user-secrets set "Jwt:SecretKey" "<random string, at least 32 characters>"
+cd ../..
+
+dotnet ef database update --project src/TeamDock.Infrastructure --startup-project src/TeamDock.Api
+dotnet run --project src/TeamDock.Api
+
+# Frontend (in another terminal)
+cd frontend
+echo VITE_API_URL=http://localhost:8080 > .env.development
+npm install
+npm run dev
+```
+
+In `Development`, Scalar is at `/scalar` and the OpenAPI document at `/openapi/v1.json`.
+
+## Configuration
+
+| Setting | Secret? | Where |
+|---|---|---|
+| `ConnectionStrings:Default` | Yes | User Secrets (local) / `.env` (Compose) |
+| `Jwt:SecretKey` | Yes | User Secrets (local) / `.env` (Compose) |
+| `Jwt:Issuer`, `Audience`, `ExpiryMinutes` | No | `appsettings.json` |
+| `Cors:AllowedOrigins` | No | `appsettings.*.json` / `CORS_ORIGINS` |
+| `Database:MigrateOnStartup` | No | Off by default; on in Compose |
+| `VITE_API_URL` | No | Frontend build argument (baked at build time) |
+
+Nothing in the frontend bundle is secret. If `Cors:AllowedOrigins` is empty,
+all cross-origin requests are rejected.
+
+## API endpoints
+
+All endpoints except register, login and health require `Authorization: Bearer <token>`.
+
+| Area | Route | Access |
+|---|---|---|
+| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public, rate limited |
+| Profile | `GET`, `PUT /api/users/me` | Authenticated |
+| Workspaces | `POST`, `GET /api/workspaces` | Authenticated |
+| | `GET /api/workspaces/{id}` | Member |
+| | `PUT /api/workspaces/{id}`, `POST .../archive` | Owner |
+| Members | `GET /api/workspaces/{id}/members` | Member |
+| | `POST` and `DELETE .../members[/{userId}]` | Owner |
+| Projects | `POST`, `GET /api/workspaces/{id}/projects` | Member |
+| | `GET`, `PUT /api/projects/{id}` | Member |
+| | `POST /api/projects/{id}/archive` | Owner |
+| Tasks | `POST`, `GET /api/projects/{id}/tasks` | Member |
+| | `GET`, `PUT`, `DELETE /api/tasks/{id}`; `PUT .../assignee` | Member |
+| Comments | `POST`, `GET /api/tasks/{id}/comments` | Member |
+| | `PUT /api/comments/{id}` | Author only |
+| | `DELETE /api/comments/{id}` | Author or workspace Owner |
+| Health | `GET /health/live`, `GET /health/ready` | Public |
+
+Lists are paginated (`page`, `pageSize`, max 50). Errors use RFC 9457 Problem Details.
+
+## Business rules
+
+- The workspace creator becomes its Owner, and the Owner cannot be removed.
+- Roles are per workspace.
+- Archived workspaces and projects are frozen: no new projects, tasks or comments, and no edits.
+- A task assignee must be a member of the project's workspace.
+- Removing a member unassigns their tasks in that workspace only.
+- Workspaces and projects are archived, never deleted. Tasks and comments are deleted permanently.
+
+## Security
+
+- Passwords hashed by ASP.NET Core Identity; lockout after 5 failed attempts for 15 minutes.
+- Fixed-window rate limiting on auth endpoints (10 requests per minute per IP).
+- JWT validated for signature, issuer, audience and lifetime.
+- Tenant isolation enforced in one pipeline behavior; IDOR-safe `404` responses.
+- Explicit CORS (no `AllowAnyOrigin`), HSTS in production, forwarded headers.
+- Unique-constraint violations map to `409`; unexpected errors return a generic `500` and are logged server-side.
+- Logs never contain passwords, tokens or emails.
+- Containers run as non-root users; Nginx sends basic hardening headers.
+
+## Known trade-offs
+
+- **Token storage:** the frontend keeps the JWT in `localStorage`. An XSS flaw could expose it; tokens are short-lived (30 minutes) and there is no refresh token in v1.
+- **No server-side logout:** logging out discards the token on the client.
+- **User enumeration:** "add member" reveals whether an email is registered (owner-only).
+- **Login timing:** an unknown email returns slightly faster than a wrong password.
+- **Migrations on startup** suit a single instance; use a separate migration step for larger deployments.
+- **Rate limiting behind a proxy** needs trusted proxy configuration (`KnownNetworks`) for correct client IPs.
+- **Search** uses `ToLower().Contains()` and does not use an index.
+- **Board view** shows up to 50 tasks per column; the list view pages through all.
+
+## Testing
+
+CI builds the backend, runs `dotnet test` against a PostgreSQL service
+container, builds the frontend, and builds both Docker images on every push and
+pull request. The `tests/` projects are owned by the team's testing lead.
+Priority scenarios: IDOR on every route, role checks, archive freezing,
+unassignment on member removal, and concurrent member adds.
+
+## Roadmap (v2 ideas)
+
+Audit log, hierarchical task plans with dependencies, AI-assisted task
+breakdown, file storage, refresh tokens, ownership transfer.
