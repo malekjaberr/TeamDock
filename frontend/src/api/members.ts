@@ -9,13 +9,28 @@ export type Member = {
   joinedAt: string;
 };
 
+export type MemberCandidate = {
+  userId: string;
+  displayName: string;
+  email: string;
+  sharedWorkspaces: string[];
+  sharedWorkspaceCount: number;
+};
+
+export type AddMemberTarget = { email: string } | { userId: string };
+
 export const getMembers = (workspaceId: string) =>
   request<Member[]>(`/api/workspaces/${workspaceId}/members`);
 
-export const addMember = (workspaceId: string, email: string) =>
+export const getMemberCandidates = (workspaceId: string, search: string) =>
+  request<MemberCandidate[]>(
+    `/api/workspaces/${workspaceId}/member-candidates${search ? `?search=${encodeURIComponent(search)}` : ''}`,
+  );
+
+export const addMember = (workspaceId: string, target: AddMemberTarget) =>
   request<Member>(`/api/workspaces/${workspaceId}/members`, {
     method: 'POST',
-    body: JSON.stringify({ email }),
+    body: JSON.stringify(target),
   });
 
 export const removeMember = (workspaceId: string, userId: string) =>
