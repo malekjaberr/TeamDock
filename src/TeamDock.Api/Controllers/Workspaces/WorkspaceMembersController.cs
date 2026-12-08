@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamDock.Application.Features.Memberships.AddWorkspaceMember;
+using TeamDock.Application.Features.Memberships.GetMemberCandidates;
 using TeamDock.Application.Features.Memberships.GetWorkspaceMembers;
 using TeamDock.Application.Features.Memberships.RemoveWorkspaceMember;
 
@@ -46,7 +47,7 @@ public class WorkspaceMembersController : ControllerBase
     CancellationToken cancellationToken)
     {
         var response = await _sender.Send(
-            new AddWorkspaceMemberCommand(workspaceId, request.Email), cancellationToken);
+             new AddWorkspaceMemberCommand(workspaceId, request.Email, request.UserId), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
@@ -65,6 +66,24 @@ public class WorkspaceMembersController : ControllerBase
         await _sender.Send(
             new RemoveWorkspaceMemberCommand(workspaceId, targetUserId), cancellationToken);
         return NoContent();
+    }
+
+
+    [HttpGet("~/api/workspaces/{workspaceId:guid}/member-candidates")]
+    [ProducesResponseType(typeof(IReadOnlyList<MemberCandidateResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> GetCandidates(
+    Guid workspaceId,
+    [FromQuery] string? search,
+    CancellationToken cancellationToken)
+    {
+        var response = await _sender.Send(
+            new GetMemberCandidatesQuery(workspaceId, search), cancellationToken);
+        return Ok(response);
     }
 
 }
