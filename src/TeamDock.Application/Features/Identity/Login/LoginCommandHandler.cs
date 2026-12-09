@@ -40,9 +40,10 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
             throw new UnauthorizedException("Invalid email or password.");
 
         var token = _tokenGenerator.Generate(
-            result.UserId!.Value,
-            result.Email!,
-            result.DisplayName!);
+                    result.UserId!.Value,
+                    result.Email!,
+                    result.DisplayName!,
+                    result.SecurityStamp!);
 
         return new LoginResponse(
             token.Token,

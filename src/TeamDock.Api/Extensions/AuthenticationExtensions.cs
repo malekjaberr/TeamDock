@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using TeamDock.Infrastructure.Authentication;
+using TeamDock.Application.Common.Abstractions;
 
 namespace TeamDock.Api.Extensions;
 
@@ -37,6 +38,25 @@ public static class AuthenticationExtensions
                         Encoding.UTF8.GetBytes(settings.SecretKey)),
                     ClockSkew = TimeSpan.FromSeconds(30),
                     NameClaimType = "name"
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var sub = context.Principal?.FindFirst("sub")?.Value;
+                        var stamp = context.Principal?.FindFirst("sstamp")?.Value;
+
+                        if (!Guid.TryParse(sub, out var userId) || string.IsNullOrEmpty(stamp))
+                        {
+                            context.Fail("Token has no security stamp.");
+                            return;
+                        }
+
+                        var identity = context.HttpContext.RequestServices.GetRequiredService<IIdentityService>();
+
+                        if (!await identity.IsSecurityStampValidAsync(userId, stamp, context.HttpContext.RequestAborted))
+                            context.Fail("Security stamp is no longer valid.");
+                    }
                 };
             });
 

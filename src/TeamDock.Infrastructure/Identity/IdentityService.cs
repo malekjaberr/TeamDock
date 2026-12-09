@@ -61,7 +61,8 @@ public class IdentityService : IIdentityService
 
         await _userManager.ResetAccessFailedCountAsync(user);
 
-        return new LoginUserResult(LoginStatus.Succeeded, user.Id, user.Email, user.DisplayName);
+        return new LoginUserResult(
+    LoginStatus.Succeeded, user.Id, user.Email, user.DisplayName, user.SecurityStamp);
     }
     public async Task<UserProfileResult?> GetProfileAsync(
         Guid userId,
@@ -111,6 +112,58 @@ public class IdentityService : IIdentityService
         return user is null
             ? null
             : new UserProfileResult(user.Id, user.Email!, user.DisplayName);
+    }
+
+    public async Task<ChangePasswordResult> ChangePasswordAsync(
+    Guid userId,
+    string currentPassword,
+    string newPassword,
+    CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null)
+            return new ChangePasswordResult(ChangePasswordStatus.UserNotFound, []);
+
+        if (await _userManager.IsLockedOutAsync(user))
+            return new ChangePasswordResult(ChangePasswordStatus.LockedOut, []);
+
+        // Verifies the current password, validates the new one against the policy,
+        // saves the new hash and rotates the security stamp.
+        var result = await _userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == "PasswordMismatch"))
+            {
+                // A wrong current password counts toward lockout, like a failed login.
+                await _userManager.AccessFailedAsync(user);
+                return new ChangePasswordResult(ChangePasswordStatus.InvalidCurrentPassword, []);
+            }
+
+            return new ChangePasswordResult(
+                ChangePasswordStatus.PolicyFailed,
+                result.Errors.Select(e => e.Description).ToList());
+        }
+
+        await _userManager.ResetAccessFailedCountAsync(user);
+
+        return new ChangePasswordResult(
+            ChangePasswordStatus.Succeeded, [], user.Email, user.DisplayName, user.SecurityStamp);
+    }
+
+    public async Task<bool> IsSecurityStampValidAsync(
+        Guid userId,
+        string securityStamp,
+        CancellationToken cancellationToken)
+    {
+        var current = await _userManager.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => u.SecurityStamp)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return current is not null && current == securityStamp;
     }
 
 }

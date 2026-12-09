@@ -13,9 +13,26 @@ public record LoginUserResult(
     LoginStatus Status,
     Guid? UserId,
     string? Email,
-    string? DisplayName);
+    string? DisplayName,
+    string? SecurityStamp = null);
 
 public record UserProfileResult(Guid UserId, string Email, string DisplayName);
+
+public enum ChangePasswordStatus
+{
+    Succeeded,
+    InvalidCurrentPassword,
+    PolicyFailed,
+    LockedOut,
+    UserNotFound
+}
+
+public record ChangePasswordResult(
+    ChangePasswordStatus Status,
+    IReadOnlyList<string> Errors,
+    string? Email = null,
+    string? DisplayName = null,
+    string? SecurityStamp = null);
 
 public interface IIdentityService
 {
@@ -44,4 +61,10 @@ public interface IIdentityService
 
     Task<UserProfileResult?> FindByEmailAsync(string email,
     CancellationToken cancellationToken);
+
+    Task<ChangePasswordResult> ChangePasswordAsync(
+    Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken);
+
+    Task<bool> IsSecurityStampValidAsync(
+        Guid userId, string securityStamp, CancellationToken cancellationToken);
 }
