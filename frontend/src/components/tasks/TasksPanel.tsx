@@ -90,9 +90,10 @@ export default function TasksPanel({ project, frozen, isOwner }: Props) {
   });
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ['tasks', project.id] });
-    queryClient.invalidateQueries({ queryKey: ['project-summary', project.id] });
-  };
+  queryClient.invalidateQueries({ queryKey: ['tasks', project.id] });
+  queryClient.invalidateQueries({ queryKey: ['project-summary', project.id] });
+  queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
+};
 
   const create = useMutation({
     mutationFn: (v: TaskFormValues) => createTask(project.id, v),

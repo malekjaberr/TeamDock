@@ -11,6 +11,7 @@ import RegisterPage from './pages/RegisterPage';
 import RouteErrorPage from './pages/RouteErrorPage';
 import WorkspaceDetailsPage from './pages/WorkspaceDetailsPage';
 import WorkspacesPage from './pages/WorkspacesPage';
+import MyTasksPage from './pages/MyTasksPage';
 
 export const router = createBrowserRouter([
   {
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
           { index: true, element: <WorkspacesPage /> },
           { path: 'workspaces/:workspaceId', element: <WorkspaceDetailsPage /> },
           { path: 'projects/:projectId', element: <ProjectDetailsPage /> },
+          { path: 'tasks', element: <MyTasksPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },
