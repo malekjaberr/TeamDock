@@ -1,8 +1,11 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TeamDock.Application.Common.Models;
+using TeamDock.Application.Features.Tasks.GetMyTasks;
 using TeamDock.Application.Features.Users.GetProfile;
 using TeamDock.Application.Features.Users.UpdateProfile;
+using TeamDock.Domain.Tasks;
 
 namespace TeamDock.Api.Controllers.Users;
 
@@ -36,6 +39,32 @@ public class UsersController : ControllerBase
     CancellationToken cancellationToken)
     {
         var response = await _sender.Send(command, cancellationToken);
+        return Ok(response);
+    }
+
+
+    [HttpGet("me/tasks")]
+    [ProducesResponseType(typeof(PagedResult<MyTaskResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetMyTasks(
+    [FromQuery] TaskItemStatus? status,
+    [FromQuery] TaskItemPriority? priority,
+    [FromQuery] Guid? workspaceId,
+    [FromQuery] string? search,
+    [FromQuery] MyTasksDue? due,
+    [FromQuery] bool includeCompleted = false,
+    [FromQuery] bool includeArchived = false,
+    [FromQuery] int page = 1,
+    [FromQuery] int pageSize = 20,
+    CancellationToken cancellationToken = default)
+    {
+        var response = await _sender.Send(
+            new GetMyTasksQuery(
+                status, priority, workspaceId, search, due,
+                includeCompleted, includeArchived, page, pageSize),
+            cancellationToken);
+
         return Ok(response);
     }
 }
