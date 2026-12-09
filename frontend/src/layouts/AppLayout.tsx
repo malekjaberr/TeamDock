@@ -13,6 +13,7 @@ export default function AppLayout() {
   const { pathname } = useLocation();
 
   const onTasks = pathname.startsWith('/app/tasks');
+  const onSettings = pathname.startsWith('/app/settings');
 
   function handleSignOut() {
     signOut();
@@ -20,8 +21,9 @@ export default function AppLayout() {
   }
 
   const links = [
-    { to: '/app', label: 'Workspaces', isActive: !onTasks },
+    { to: '/app', label: 'Workspaces', isActive: !onTasks && !onSettings },
     { to: '/app/tasks', label: 'My tasks', isActive: onTasks },
+    { to: '/app/settings', label: 'Settings', isActive: onSettings },
   ];
 
   return (
@@ -48,13 +50,13 @@ export default function AppLayout() {
         </div>
       </aside>
 
-      <nav aria-label="Main" className="flex gap-2 border-b border-ink-700 bg-ink-900 px-4 pb-3 md:hidden">
+      <nav aria-label="Main" className="flex gap-2 overflow-x-auto border-b border-ink-700 bg-ink-900 px-4 pb-3 md:hidden">
         {links.map((l) => (
           <NavLink
             key={l.to}
             to={l.to}
             end
-            className={`min-h-10 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+            className={`min-h-10 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
               l.isActive ? 'border-brand-500 bg-brand-500 text-white' : 'border-ink-700 text-fg-muted'
             }`}
           >

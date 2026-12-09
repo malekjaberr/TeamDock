@@ -2,19 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { login, register } from '../api/auth';
 import { setUnauthorizedHandler } from '../api/client';
+import { queryClient } from '../lib/queryClient';
 import { AuthContext } from './AuthContext';
 import { clearSession, loadSession, saveSession } from './session';
 import type { Session } from './session';
-import { queryClient } from '../lib/queryClient';
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(() => loadSession());
 
- const signOut = useCallback(() => {
-  clearSession();
-  queryClient.clear();   // do not leak the previous user's data to the next one
-  setSession(null);
-}, []);
+  const signOut = useCallback(() => {
+    clearSession();
+    queryClient.clear(); // do not leak the previous user's data to the next one
+    setSession(null);
+  }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const response = await login(email, password);
@@ -39,6 +39,19 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     [signIn],
   );
 
+  const replaceToken = useCallback((token: string, expiresAtUtc: string) => {
+    setSession((current) => {
+      if (!current) return current;
+      const next: Session = {
+        ...current,
+        token,
+        expiresAt: new Date(expiresAtUtc).getTime(),
+      };
+      saveSession(next);
+      return next;
+    });
+  }, []);
+
   // The API rejected our token: end the session.
   useEffect(() => {
     setUnauthorizedHandler(signOut);
@@ -60,8 +73,9 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signUp,
       signOut,
+      replaceToken,
     }),
-    [session, signIn, signUp, signOut],
+    [session, signIn, signUp, signOut, replaceToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
