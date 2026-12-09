@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using TeamDock.Application.Features.Projects.ArchiveProject;
 using TeamDock.Application.Features.Projects.CreateProject;
 using TeamDock.Application.Features.Projects.GetProject;
+using TeamDock.Application.Features.Projects.GetProjectSummary;
 using TeamDock.Application.Features.Projects.UpdateProject;
 
 namespace TeamDock.Api.Controllers.Projects;
@@ -57,6 +58,16 @@ public class ProjectDetailsController : ControllerBase
     public async Task<IActionResult> Archive(Guid projectId, CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new ArchiveProjectCommand(projectId), cancellationToken);
+        return Ok(response);
+    }
+
+    [HttpGet("{projectId:guid}/summary")]
+    [ProducesResponseType(typeof(ProjectSummaryResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetSummary(Guid projectId, CancellationToken cancellationToken)
+    {
+        var response = await _sender.Send(new GetProjectSummaryQuery(projectId), cancellationToken);
         return Ok(response);
     }
 }
