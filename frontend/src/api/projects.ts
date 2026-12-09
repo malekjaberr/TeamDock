@@ -64,3 +64,17 @@ export const updateProject = (id: string, input: ProjectInput) =>
 
 export const archiveProject = (id: string) =>
   request<Project>(`/api/projects/${id}/archive`, { method: 'POST' });
+
+export type ProjectSummary = {
+  totalTasks: number;
+  todo: number;
+  inProgress: number;
+  done: number;
+  completionPercent: number;
+  overdue: number;
+  dueSoon: number;
+  unassignedOpen: number;
+};
+
+export const getProjectSummary = (id: string) =>
+  request<ProjectSummary>(`/api/projects/${id}/summary`);

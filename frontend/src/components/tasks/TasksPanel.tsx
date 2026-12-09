@@ -89,7 +89,10 @@ export default function TasksPanel({ project, frozen, isOwner }: Props) {
     placeholderData: keepPreviousData,
   });
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['tasks', project.id] });
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['tasks', project.id] });
+    queryClient.invalidateQueries({ queryKey: ['project-summary', project.id] });
+  };
 
   const create = useMutation({
     mutationFn: (v: TaskFormValues) => createTask(project.id, v),
@@ -144,9 +147,8 @@ export default function TasksPanel({ project, frozen, isOwner }: Props) {
                 key={v}
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
-                className={`min-h-9 rounded-lg px-4 text-sm font-semibold capitalize transition ${
-                  view === v ? 'bg-brand-500 text-white' : 'text-fg-muted hover:text-fg'
-                }`}
+                className={`min-h-9 rounded-lg px-4 text-sm font-semibold capitalize transition ${view === v ? 'bg-brand-500 text-white' : 'text-fg-muted hover:text-fg'
+                  }`}
               >
                 {v}
               </button>

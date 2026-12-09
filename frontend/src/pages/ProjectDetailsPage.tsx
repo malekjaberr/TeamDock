@@ -7,6 +7,7 @@ import type { ProjectInput } from '../api/projects';
 import { getWorkspace } from '../api/workspaces';
 import ProjectForm from '../components/projects/ProjectForm';
 import { statusTone } from '../components/projects/ProjectsPanel';
+import ProjectSummaryCard from '../components/projects/ProjectSummaryCard';
 import TasksPanel from '../components/tasks/TasksPanel';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -150,6 +151,7 @@ export default function ProjectDetailsPage() {
           </dl>
         )}
       </Card>
+      <ProjectSummaryCard projectId={p.id} />
 
       <TasksPanel project={p} frozen={frozen} isOwner={isOwner} />
 
