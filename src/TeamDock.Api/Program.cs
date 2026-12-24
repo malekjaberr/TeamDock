@@ -45,6 +45,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
         options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
     }
+
+    // Behind several proxies the last X-Forwarded-For entry is another proxy, so read
+    // the client address from the header the edge sets itself (e.g. CF-Connecting-IP).
+    var clientIpHeader = builder.Configuration["ForwardedHeaders:ClientIpHeader"];
+    if (!string.IsNullOrWhiteSpace(clientIpHeader))
+        options.ForwardedForHeaderName = clientIpHeader;
 });
 
 builder.Services.AddHttpContextAccessor();
