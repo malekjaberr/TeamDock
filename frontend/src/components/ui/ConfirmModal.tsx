@@ -2,6 +2,7 @@ import { bannerMessage } from '../../api/fieldErrors';
 import Alert from './Alert';
 import Button from './Button';
 import Modal from './Modal';
+import { t } from '../../lib/i18n';
 
 type Props = {
   open: boolean;
@@ -20,11 +21,13 @@ export default function ConfirmModal({
   const banner = error ? bannerMessage(error) : undefined;
   return (
     <Modal open={open} onClose={onClose} title={title}>
-      <p className="text-fg-muted">{message}</p>
-      {banner && <Alert>{banner}</Alert>}
-      <div className="flex justify-end gap-3">
-        <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        <Button loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
+      <div className="flex flex-col gap-5">
+        <p dir="auto" className="break-words text-fg-muted">{message}</p>
+        {banner && <Alert>{banner}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button>
+          <Button loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
+        </div>
       </div>
     </Modal>
   );

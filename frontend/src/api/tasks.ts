@@ -1,4 +1,7 @@
-import { request } from './client';
+import { endOfDayIso } from '../lib/dates';
+import { t } from '../lib/i18n';
+import { del, patch, post, put, request } from './client';
+import type { Label } from './labels';
 import type { Paged } from './types';
 
 export type TaskStatus = 'Todo' | 'InProgress' | 'Done';
@@ -9,10 +12,12 @@ export const taskStatuses: TaskStatus[] = ['Todo', 'InProgress', 'Done'];
 export const taskPriorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 
 export const statusLabels: Record<TaskStatus, string> = {
-  Todo: 'Todo',
-  InProgress: 'In Progress',
-  Done: 'Done',
+  Todo: t('To do'),
+  InProgress: t('In progress'),
+  Done: t('Done'),
 };
+
+export const priorityLabels: Record<TaskPriority, string> = { Low: t('Low'), Medium: t('Medium'), High: t('High') };
 
 export type Task = {
   id: string;
@@ -24,30 +29,37 @@ export type Task = {
   assigneeUserId: string | null;
   createdAt: string;
   dueDate: string | null;
+  labels: Label[];
+  planDone: number;
+  planTotal: number;
+  checklistDone: number;
+  checklistTotal: number;
+  commentCount: number;
 };
 
-/** dueDate is "YYYY-MM-DD" or ""; assigneeUserId is a user id or "" for none. */
-export type TaskFormValues = {
+/** dueDate is "YYYY-MM-DD" or "". */
+export type TaskFields = {
   title: string;
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
-  assigneeUserId: string;
   dueDate: string;
 };
+
+/** assigneeUserId is a user id or "" for none. */
+export type NewTask = Omit<TaskFields, 'status'> & { assigneeUserId: string };
 
 export type TaskFilters = {
   status: TaskStatus | '';
   priority: TaskPriority | '';
   assigneeUserId: string;
+  labelId: string;
   search: string;
   sortBy: TaskSortBy;
   descending: boolean;
   page: number;
   pageSize: number;
 };
-
-const toIso = (date: string) => (date ? new Date(`${date}T23:59:59`).toISOString() : null);
 
 export function getTasks(projectId: string, f: TaskFilters) {
   const params = new URLSearchParams({
@@ -59,40 +71,33 @@ export function getTasks(projectId: string, f: TaskFilters) {
   if (f.status) params.set('status', f.status);
   if (f.priority) params.set('priority', f.priority);
   if (f.assigneeUserId) params.set('assigneeUserId', f.assigneeUserId);
+  if (f.labelId) params.set('labelId', f.labelId);
   if (f.search) params.set('search', f.search);
   return request<Paged<Task>>(`/api/projects/${projectId}/tasks?${params}`);
 }
 
-export const createTask = (projectId: string, v: TaskFormValues) =>
-  request<Task>(`/api/projects/${projectId}/tasks`, {
-    method: 'POST',
-    body: JSON.stringify({
-      title: v.title,
-      description: v.description || null,
-      priority: v.priority,
-      assigneeUserId: v.assigneeUserId || null,
-      dueDate: toIso(v.dueDate),
-    }),
+export const getTask = (id: string) => request<Task>(`/api/tasks/${id}`);
+
+export const createTask = (projectId: string, v: NewTask) =>
+  post<Task>(`/api/projects/${projectId}/tasks`, {
+    title: v.title,
+    description: v.description || null,
+    priority: v.priority,
+    assigneeUserId: v.assigneeUserId || null,
+    dueDate: endOfDayIso(v.dueDate),
   });
 
-type UpdateFields = Pick<TaskFormValues, 'title' | 'description' | 'status' | 'priority' | 'dueDate'>;
-
-export const updateTask = (id: string, v: UpdateFields) =>
-  request<Task>(`/api/tasks/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      title: v.title,
-      description: v.description || null,
-      status: v.status,
-      priority: v.priority,
-      dueDate: toIso(v.dueDate),
-    }),
+/** Sends only what changed, so a teammate's edit of another field is never undone. */
+export const updateTask = (id: string, { dueDate, ...changes }: Partial<TaskFields>) =>
+  patch<Task>(`/api/tasks/${id}`, {
+    ...changes,
+    ...(dueDate === undefined ? {} : { dueDate: endOfDayIso(dueDate), clearDueDate: dueDate === '' }),
   });
 
 export const assignTask = (id: string, assigneeUserId: string | null) =>
-  request<Task>(`/api/tasks/${id}/assignee`, {
-    method: 'PUT',
-    body: JSON.stringify({ assigneeUserId }),
-  });
+  put<Task>(`/api/tasks/${id}/assignee`, { assigneeUserId });
 
-export const deleteTask = (id: string) => request<void>(`/api/tasks/${id}`, { method: 'DELETE' });
+export const setTaskLabels = (id: string, labelIds: string[]) =>
+  put<Task>(`/api/tasks/${id}/labels`, { labelIds });
+
+export const deleteTask = (id: string) => del(`/api/tasks/${id}`);

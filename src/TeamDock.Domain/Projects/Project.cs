@@ -55,13 +55,24 @@ public class Project
         IsArchived = true;
     }
 
+    public void Unarchive(bool workspaceIsArchived)
+    {
+        if (workspaceIsArchived)
+            throw new DomainException("Restore the workspace before restoring its projects.");
+        if (!IsArchived)
+            throw new DomainException("Project is not archived.");
+
+        IsArchived = false;
+    }
+
     public TaskItem CreateTask(
     string title,
     string? description,
     TaskItemPriority priority,
     Guid? assigneeUserId,
     DateTime? dueDate,
-    bool workspaceIsArchived)
+    bool workspaceIsArchived,
+    Guid createdByUserId)
     {
         if (workspaceIsArchived)
             throw new DomainException("Archived workspaces cannot receive new tasks.");
@@ -69,7 +80,7 @@ public class Project
         if (IsArchived)
             throw new DomainException("Archived projects cannot receive new tasks.");
 
-        return TaskItem.Create(Id, title, description, priority, assigneeUserId, dueDate);
+        return TaskItem.Create(Id, title, description, priority, assigneeUserId, dueDate, createdByUserId);
     }
     public void EnsureTasksCanBeModified(bool workspaceIsArchived)
     {

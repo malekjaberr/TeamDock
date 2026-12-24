@@ -43,5 +43,13 @@ public class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
 
         builder.HasIndex(t => new { t.ProjectId, t.CreatedAt });
         builder.HasIndex(t => t.AssigneeUserId);
+        builder.HasIndex(t => t.DueDate);
+
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(t => t.CreatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Property(t => t.PlanVersion).IsConcurrencyToken();
     }
 }

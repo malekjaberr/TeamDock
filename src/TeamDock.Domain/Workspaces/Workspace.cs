@@ -45,6 +45,28 @@ public class Workspace
 
         IsArchived = true;
     }
+    public void Unarchive()
+    {
+        if (!IsArchived)
+            throw new DomainException("Workspace is not archived.");
+
+        IsArchived = false;
+    }
+
+    /// The previous owner stays as a member, so a workspace always has exactly one owner.
+    public void TransferOwnership(WorkspaceMembership currentOwner, WorkspaceMembership newOwner)
+    {
+        if (IsArchived)
+            throw new DomainException("Archived workspaces cannot be modified.");
+        if (currentOwner.Role != WorkspaceRole.Owner)
+            throw new DomainException("Only the owner can transfer the ownership.");
+        if (currentOwner.UserId == newOwner.UserId)
+            throw new DomainException("This member already owns the workspace.");
+
+        currentOwner.ChangeRole(WorkspaceRole.Member);
+        newOwner.ChangeRole(WorkspaceRole.Owner);
+    }
+
     public WorkspaceMembership AddMember(Guid userId)
     {
         if (IsArchived)

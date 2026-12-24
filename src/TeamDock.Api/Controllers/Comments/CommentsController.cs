@@ -32,7 +32,7 @@ public class CommentsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var response = await _sender.Send(
-            new UpdateCommentCommand(commentId, request.Content), cancellationToken);
+            new UpdateCommentCommand(commentId, request.Content, request.MentionedUserIds), cancellationToken);
         return Ok(response);
     }
 

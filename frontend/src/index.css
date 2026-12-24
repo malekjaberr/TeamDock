@@ -1,44 +1,169 @@
 @import "tailwindcss";
 
+/* Black or white ground. The colours are those of maritime signal flags, and each has one job:
+   red for the main action and what is late, blue for progress, yellow for attention. */
 @theme {
-  /* 60%: الأسود */
-  --color-ink-950: #0a0a0b;
-  --color-ink-900: #141416;
-  --color-ink-800: #1c1c1f;
-  --color-ink-700: #2a2a2e;
+  --color-canvas: #000000;
+  --color-panel: #0d0e10;
+  --color-raised: #1a1c1f;
+  --color-line: #292c30;
+  --color-line-strong: #4a4f55;
 
-  /* 30%: الأحمر */
-  --color-brand-700: #8f0f1b;
-  --color-brand-500: #e11d2e;
-  --color-brand-400: #ff5a68;
+  --color-fg: #f1f2f3;
+  --color-fg-muted: #a4a9af;
 
-  /* 10%: الكهرماني */
-  --color-accent-500: #f5a524;
+  /* brand: fills. brand-text: the same red, readable as text on every surface. */
+  --color-brand: #d9293a;
+  --color-brand-hover: #e63e4e;
+  --color-brand-text: #ff8088;
 
-  /* النصوص */
-  --color-fg: #f4f4f5;
-  --color-fg-muted: #a1a1aa;
+  --color-signal: #f0b429;
+  --color-accent-text: #f2b84b;
+  --color-ok-text: #5cc99a;
+  --color-info-text: #78b4f5;
 
-  /* الخطوط */
-  --font-display: "Space Grotesk", sans-serif;
-  --font-sans: "Inter", sans-serif;
+  --font-display: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
 }
 
-html {
+:root {
   color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-canvas: #f7f8f9;
+  --color-panel: #ffffff;
+  --color-raised: #eceef1;
+  --color-line: #dfe2e6;
+  --color-line-strong: #b0b7bf;
+  --color-fg: #0c0e11;
+  --color-fg-muted: #565e68;
+  --color-brand: #c9212f;
+  --color-brand-hover: #b01825;
+  --color-brand-text: #b81b29;
+  --color-signal: #e5a50a;
+  --color-accent-text: #8a5700;
+  --color-ok-text: #14724a;
+  --color-info-text: #1c5fae;
 }
 
 body {
   margin: 0;
-  background: var(--color-ink-950);
+  background: var(--color-canvas);
   color: var(--color-fg);
   font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
+button:not(:disabled),
+[role="button"],
+summary,
+select {
+  cursor: pointer;
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-accent-500);
+  outline: 2px solid var(--color-info-text);
   outline-offset: 2px;
+}
+
+/* Arabic names keep their own direction but line up with the rest of the list. */
+:is(span, p, h1, h2, h3, dd)[dir="auto"] {
+  text-align: left;
+}
+
+[dir="rtl"] :is(span, p, h1, h2, h3, dd)[dir="auto"] {
+  text-align: right;
+}
+
+/* Arabic letters join, so tightened spacing would break them. */
+:lang(ar) {
+  letter-spacing: 0 !important;
+}
+
+/* The one unprompted motion: the second boat of the logo comes in once. */
+.boat-arriving {
+  animation: boat-arriving 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms backwards;
+}
+
+@keyframes boat-arriving {
+  from {
+    transform: translateY(14px);
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-brand) 45%, transparent);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-brand);
+}
+
+/* Shared look of every text control. */
+@utility control {
+  min-height: 2.5rem;
+  width: 100%;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-line);
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  padding-inline: 0.75rem;
+  transition: border-color 150ms;
+
+  &::placeholder {
+    color: var(--color-fg-muted);
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--color-line-strong);
+  }
+  &:focus {
+    border-color: var(--color-info-text);
+    outline: 1px solid var(--color-info-text);
+    outline-offset: 0;
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--color-brand-text);
+  }
+  &:disabled {
+    opacity: 0.65;
+  }
+}
+
+/* A label sets --chip; text and tint are both derived from it in each theme. */
+@utility chip {
+  background: color-mix(in srgb, var(--chip) 24%, transparent);
+  color: color-mix(in srgb, var(--chip) 55%, var(--color-fg));
+}
+
+[dir="rtl"] dialog.sheet {
+  --sheet-from: -2rem;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.65);
+}
+
+dialog.sheet[open] {
+  animation: sheet-in 180ms ease-out;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(var(--sheet-from, 2rem));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

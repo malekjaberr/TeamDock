@@ -1,3 +1,5 @@
+using TeamDock.Domain.Common;
+
 namespace TeamDock.Domain.Workspaces;
 
 public class WorkspaceMembership
@@ -18,5 +20,13 @@ public class WorkspaceMembership
             Role = role,
             JoinedAt = DateTime.UtcNow
         };
+    }
+
+    internal void ChangeRole(WorkspaceRole role) => Role = role;
+
+    public void EnsureCanLeave()
+    {
+        if (Role == WorkspaceRole.Owner)
+            throw new DomainException("Transfer the ownership to another member before leaving.");
     }
 }

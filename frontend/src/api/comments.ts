@@ -1,4 +1,4 @@
-import { request } from './client';
+import { del, post, put, request } from './client';
 import type { Paged } from './types';
 
 export type TaskComment = {
@@ -9,22 +9,23 @@ export type TaskComment = {
   content: string;
   createdAt: string;
   updatedAt: string | null;
+  mentions: { userId: string; displayName: string }[];
 };
 
 export const getComments = (taskId: string, page: number, pageSize: number) =>
   request<Paged<TaskComment>>(`/api/tasks/${taskId}/comments?page=${page}&pageSize=${pageSize}`);
 
-export const createComment = (taskId: string, content: string) =>
-  request<TaskComment>(`/api/tasks/${taskId}/comments`, {
-    method: 'POST',
-    body: JSON.stringify({ content }),
-  });
+export type ProjectComment = Pick<TaskComment, 'id' | 'taskId' | 'authorDisplayName' | 'content' | 'createdAt' | 'mentions'> & {
+  taskTitle: string;
+};
 
-export const updateComment = (id: string, content: string) =>
-  request<TaskComment>(`/api/comments/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ content }),
-  });
+export const getProjectComments = (projectId: string, page: number) =>
+  request<Paged<ProjectComment>>(`/api/projects/${projectId}/comments?page=${page}&pageSize=20`);
 
-export const deleteComment = (id: string) =>
-  request<void>(`/api/comments/${id}`, { method: 'DELETE' });
+export const createComment = (taskId: string, content: string, mentionedUserIds: string[]) =>
+  post<TaskComment>(`/api/tasks/${taskId}/comments`, { content, mentionedUserIds });
+
+export const updateComment = (id: string, content: string, mentionedUserIds: string[]) =>
+  put<TaskComment>(`/api/comments/${id}`, { content, mentionedUserIds });
+
+export const deleteComment = (id: string) => del(`/api/comments/${id}`);

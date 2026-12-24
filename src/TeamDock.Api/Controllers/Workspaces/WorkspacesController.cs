@@ -1,3 +1,6 @@
+using TeamDock.Application.Common.Models;
+using TeamDock.Application.Features.Auditing;
+using TeamDock.Application.Features.Workspaces;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -83,4 +86,41 @@ public class WorkspacesController : ControllerBase
         var response = await _sender.Send(new ArchiveWorkspaceCommand(workspaceId), cancellationToken);
         return Ok(response);
     }
+
+    [HttpPost("{workspaceId:guid}/unarchive")]
+    [ProducesResponseType(typeof(WorkspaceResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Unarchive(Guid workspaceId, CancellationToken cancellationToken) =>
+        Ok(await _sender.Send(new UnarchiveWorkspaceCommand(workspaceId), cancellationToken));
+
+    /// Makes another member the owner. The caller stays as a member and may then leave.
+    [HttpPost("{workspaceId:guid}/transfer-ownership")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> TransferOwnership(
+        Guid workspaceId, TransferOwnershipRequest request, CancellationToken cancellationToken)
+    {
+        await _sender.Send(new TransferOwnershipCommand(workspaceId, request.NewOwnerUserId), cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("{workspaceId:guid}/leave")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Leave(Guid workspaceId, CancellationToken cancellationToken)
+    {
+        await _sender.Send(new LeaveWorkspaceCommand(workspaceId), cancellationToken);
+        return NoContent();
+    }
+
+    /// Owner only: who changed what, with old and new values.
+    [HttpGet("{workspaceId:guid}/audit-log")]
+    [ProducesResponseType(typeof(PagedResult<AuditEntryResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAuditLog(
+        Guid workspaceId,
+        [FromQuery] string? entityType,
+        [FromQuery] Guid? actorUserId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await _sender.Send(
+            new GetAuditLogQuery(workspaceId, entityType, actorUserId, page, pageSize), cancellationToken));
 }

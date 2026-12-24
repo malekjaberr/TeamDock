@@ -1,31 +1,26 @@
-using MediatR;
-using TeamDock.Application.Common.Abstractions;
-using TeamDock.Application.Common.Exceptions;
-
 namespace TeamDock.Application.Features.Identity.Register;
 
-public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterResponse>
+public class RegisterCommandHandler(
+    IApplicationDbContext db, IIdentityService identityService, IEmailQueue emailQueue, IAppLinks links)
+    : IRequestHandler<RegisterCommand, RegisterResponse>
 {
-    private readonly IIdentityService _identityService;
-
-    public RegisterCommandHandler(IIdentityService identityService)
+    public async Task<RegisterResponse> Handle(RegisterCommand request, CancellationToken cancellationToken)
     {
-        _identityService = identityService;
-    }
-
-    public async Task<RegisterResponse> Handle(
-        RegisterCommand request,
-        CancellationToken cancellationToken)
-    {
-        var result = await _identityService.RegisterAsync(
-            request.Email,
-            request.Password,
-            request.DisplayName,
-            cancellationToken);
+        var result = await identityService.RegisterAsync(
+            request.Email, request.Password, request.DisplayName, cancellationToken);
 
         if (!result.Succeeded)
             throw new ConflictException(string.Join(" ", result.Errors));
 
-        return new RegisterResponse(result.UserId!.Value, request.Email, request.DisplayName);
+        var userId = result.UserId!.Value;
+        if (emailQueue.IsEnabled)
+        {
+            await db.QueueEmailConfirmationAsync(
+                new UserProfileResult(userId, request.Email, request.DisplayName, false),
+                emailQueue, links, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return new RegisterResponse(userId, request.Email, request.DisplayName);
     }
 }

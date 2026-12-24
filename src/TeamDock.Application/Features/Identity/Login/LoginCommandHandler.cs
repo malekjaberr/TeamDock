@@ -8,16 +8,19 @@ namespace TeamDock.Application.Features.Identity.Login;
 public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
 {
     private readonly IIdentityService _identityService;
-    private readonly IJwtTokenGenerator _tokenGenerator;
+    private readonly IApplicationDbContext _db;
+    private readonly ISessionService _sessions;
     private readonly ILogger<LoginCommandHandler> _logger;
 
     public LoginCommandHandler(
         IIdentityService identityService,
-        IJwtTokenGenerator tokenGenerator,
+        IApplicationDbContext db,
+        ISessionService sessions,
         ILogger<LoginCommandHandler> logger)
     {
         _identityService = identityService;
-        _tokenGenerator = tokenGenerator;
+        _db = db;
+        _sessions = sessions;
         _logger = logger;
     }
 
@@ -39,17 +42,21 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         if (result.Status != LoginStatus.Succeeded)
             throw new UnauthorizedException("Invalid email or password.");
 
-        var token = _tokenGenerator.Generate(
-                    result.UserId!.Value,
-                    result.Email!,
-                    result.DisplayName!,
-                    result.SecurityStamp!);
+        var user = new SessionUser(
+            result.UserId!.Value, result.Email!, result.DisplayName!, result.SecurityStamp!);
+        var tokens = await _db.WithLockAsync(user.UserId, async () =>
+        {
+            // The password may have been changed since it was checked above.
+            if (!await _identityService.IsSecurityStampValidAsync(user.UserId, user.SecurityStamp, cancellationToken))
+                throw new UnauthorizedException("Invalid email or password.");
+
+            var started = _sessions.Start(user);
+            await _db.SaveChangesAsync(cancellationToken);
+            return started;
+        }, cancellationToken);
 
         return new LoginResponse(
-            token.Token,
-            token.ExpiresAtUtc,
-            result.UserId.Value,
-            result.Email!,
-            result.DisplayName!);
+            tokens.AccessToken, tokens.ExpiresAtUtc,
+            user.UserId, user.Email, user.DisplayName, tokens.RefreshToken);
     }
 }

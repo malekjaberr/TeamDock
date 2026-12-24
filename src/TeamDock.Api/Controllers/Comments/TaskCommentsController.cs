@@ -31,7 +31,7 @@ public class TaskCommentsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var response = await _sender.Send(
-            new CreateCommentCommand(taskId, request.Content), cancellationToken);
+            new CreateCommentCommand(taskId, request.Content, request.MentionedUserIds), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
     }
 

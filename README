@@ -9,7 +9,8 @@
 
 A team collaboration and project management platform. Users organize work in
 shared **workspaces**: they manage members, projects, tasks and task comments,
-with per-workspace roles and strict tenant isolation.
+with per-workspace roles and strict tenant isolation. Tasks can carry a plan whose
+steps must be finished in order, and projects hold files next to the work.
 
 The repository contains a **.NET 10 backend** and a **React + TypeScript frontend**,
 both started with a single `docker compose up`.
@@ -20,27 +21,39 @@ both started with a single `docker compose up`.
 ## Features
 
 **Accounts and security**
-- Registration, login, JWT access tokens, account lockout, rate limiting on auth endpoints
+- Registration, login, account lockout, rate limiting on auth endpoints
+- Short-lived access tokens (15 minutes) renewed silently with rotating refresh tokens; signing out ends the session on the server
+- Password reset and email verification through single-use links
 - Change password from Settings; every other session is signed out immediately (security stamp)
 - Profile: read and update the display name
 
 **Workspaces and people**
-- Create, update and archive workspaces; roles are per workspace (`Owner`, `Member`)
-- Owners add members by **email** or by picking from **people they have worked with** (everyone who shares another workspace with them)
+- Create, update, archive and restore workspaces; roles are per workspace (`Owner`, `Member`)
+- Owners **invite** by email, by link, or by picking from **people they have worked with**; people join only when they accept
+- Transfer the ownership to another member; members can leave on their own, and a workspace always has one owner
+- **History (audit log):** who changed what and when, with old and new values, visible to the Owner only
+- Coloured **labels** shared by all projects of a workspace
 - Owners remove members; removing a member unassigns their tasks in that workspace only
 
 **Projects**
 - Status (`Planning`, `Active`, `Completed`), deadline, search, filters, pagination
 - **Progress summary:** completion percentage, status counts, overdue, due in 7 days, unassigned open tasks
-- Archive instead of delete
+- Archive instead of delete, and restore later
+- **Files and folders:** a folder tree per project, drag-and-drop upload, rename, move, download
 
 **Tasks**
-- Board view (Todo, In Progress, Done) and list view with filtering, sorting and pagination
+- Board view with drag and drop (To do, In progress, Done) and list view with filtering, sorting and pagination
+- **Roadmap:** a tree of steps in strict order, shown as a route in the task, the project and on the home page. A step unlocks only when everything before it is done, and the task cannot be done before its plan is. The rule is enforced in the domain layer
+- **Checklist:** simple reminders in any order
 - Priority, due date, assignment and reassignment
-- **My tasks:** everything assigned to you across all workspaces, grouped by Overdue, This week, Later, No due date and Completed
+- **My tasks:** everything assigned to you across all workspaces, grouped by urgency
+- **Home:** your next seven days, tasks, roadmaps, news and the progress of every workspace
+- **Calendar:** month and week views of task due dates and project deadlines
 
 **Collaboration**
-- Per-task comments; authors edit their own, owners can moderate (delete)
+- Per-task comments with **@mentions**, gathered in one place per project; authors edit their own, owners can moderate (delete)
+- **Notifications** in the app (bell and counter) and by email: assignments, mentions, comments, status changes, invitations. Each type can be switched on or off per channel
+- **Search** across workspaces, projects, tasks, comments and files (Ctrl+K)
 
 **Operations**
 - Health checks, structured JSON logging, explicit CORS, Docker Compose, GitHub Actions CI
@@ -96,15 +109,36 @@ HTTP -> Controller -> MediatR -> ValidationBehavior -> WorkspaceAuthorizationBeh
 - Cross-workspace features (`My tasks`, `people I have worked with`) take identity
   from the token and restrict results by the caller's own memberships, so no
   user id is ever accepted from the client for lookups. A user id is accepted when
-  adding a member only if that person shares a workspace with the caller;
+  inviting someone only if that person shares a workspace with the caller;
   otherwise the response is the same `404` as for an unknown user.
 
-### Session invalidation
+### Sessions
 
 Each JWT carries the user's **security stamp**. On every authenticated request the
 API compares it with the stored value, so changing the password (which rotates
 the stamp) makes every older token invalid at once. The session that changed the
 password receives a fresh token and stays signed in.
+
+A sign-in also creates a **refresh token** (14 days, stored as a hash). Every use replaces
+it. Using a replaced token again after a 10 second grace period means it was copied, so the
+whole session is ended. Access tokens name their session, and the API rejects them as soon
+as that session ends.
+
+### Audit log, notifications and email
+
+- `AuditRecorder` reads the EF Core change tracker inside `SaveChangesAsync`, so no handler
+  can forget to log and an entry is saved in the same transaction as its change. Only listed
+  fields are recorded.
+- `INotifier` applies each recipient's preferences and adds notifications to the same transaction.
+- Emails go to an **outbox table** and a background service delivers them, with retries. It
+  sleeps until it is signalled instead of polling, so a serverless database can sleep too.
+- `IEmailSender` has four providers: `None`, `Log` (development), `Smtp` and `Brevo` (HTTPS API,
+  for hosts that block SMTP).
+
+### Files
+
+`IFileStorage` hides where the bytes live. The current implementation stores them in PostgreSQL,
+because free hosts lose their disk on every restart.
 
 ### Frontend
 
@@ -120,10 +154,15 @@ frontend/src
 
 - **TanStack Query** handles fetching, caching and invalidation; the cache is
   cleared on sign out so one user's data never leaks to the next.
-- A single HTTP client attaches the token, converts RFC 9457 Problem Details
-  into one error type, and signs the user out when the API rejects the token.
+- A single HTTP client attaches the token, renews it when needed (once per tab and one tab at
+  a time), converts RFC 9457 Problem Details into one error type, and signs the user out only
+  when the session has really ended.
 - Every screen has loading (skeleton), empty and error states.
-- Design system: black (60%), red (30%) and amber (10%) as design tokens.
+- Dark (black) and light themes from one set of design tokens, coloured after maritime signal
+  flags. Every workspace has its own flag, and a boat marks how far each roadmap has come.
+- **English and Arabic**, with right-to-left layout. English texts are the keys in `lib/i18n.tsx`,
+  so a missing translation in `lib/ar.ts` fails the build.
+- User content keeps its own direction, so Arabic and English names can be mixed.
 
 ## Quick start
 
@@ -151,6 +190,7 @@ Requirements: Docker Desktop.
    |---|---|
    | App (React behind Nginx) | http://localhost:3000 |
    | API | http://localhost:8080 (`/health/ready`) |
+   | Inbox with every email the app sends | http://localhost:8025 |
    | PostgreSQL (host port) | `localhost:5433` |
 
 Migrations are applied automatically on startup (`Database__MigrateOnStartup` is
@@ -197,6 +237,12 @@ Development and in Compose, so `npm run dev` can talk to the containerized API.
 | `Cors:AllowedOrigins` | No | `appsettings.*.json` / `CORS_ORIGINS` |
 | `Database:MigrateOnStartup` | No | Off by default; on in Compose and on Render |
 | `ForwardedHeaders:TrustAllProxies`, `ClientIpHeader` | No | Off by default; set in `render.yaml` |
+| `App:WebUrl` | No | Address of the web app for links in emails; defaults to the first CORS origin |
+| `Email:Provider` | No | `None` (default), `Log` (Development), `Smtp` or `Brevo` |
+| `Email:FromAddress`, `FromName` | No | Sender shown to recipients |
+| `Email:ApiKey` | Yes | Brevo API key |
+| `Email:SmtpHost`, `SmtpPort`, `SmtpUser`, `SmtpPassword`, `SmtpUseTls` | Password: yes | SMTP server |
+| `Files:MaxTotalMegabytes` | No | Limit for all stored files; 0 means none |
 | `VITE_API_URL` (`PUBLIC_API_URL` in Compose) | No | Frontend build argument (baked in at build time) |
 
 Nothing in the frontend bundle is secret. If `Cors:AllowedOrigins` is empty, all
@@ -218,32 +264,52 @@ touches them deploys automatically. To deploy your own copy:
    (`Cors__AllowedOrigins__0`, `VITE_API_URL`) to your own.
 3. In Render, create a Blueprint from the repository and paste the connection string
    when asked for `ConnectionStrings__Default`. The JWT key is generated by Render.
+4. Optional, to send email: create a free Brevo account, verify a sender address, and add
+   `Email__Provider` = `Brevo`, `Email__FromAddress` and `Email__ApiKey` to the API service.
+   Render's free services cannot use SMTP ports. Without this step everything else works, but
+   passwords cannot be reset, and invitations are shared by link or answered in the app.
 
 ## API endpoints
 
-All endpoints except register, login and health require
+All `/api/auth` endpoints and health are public; the rest require
 `Authorization: Bearer <token>`. Errors use RFC 9457 Problem Details.
 
 | Area | Route | Access |
 |---|---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public, rate limited |
+| Auth | `POST /api/auth/register`, `login`, `refresh`, `logout` | Public, rate limited |
+| | `POST /api/auth/forgot-password`, `reset-password`, `confirm-email` | Public, rate limited |
 | Profile | `GET`, `PUT /api/users/me` | Authenticated |
+| | `POST /api/users/me/email-confirmation` | Authenticated, rate limited |
 | Password | `POST /api/users/me/password` | Authenticated, rate limited |
-| My tasks | `GET /api/users/me/tasks` | Authenticated (own tasks only) |
+| Notifications | `GET /api/notifications`, `/unread-count`; `POST .../{id}/read`, `/read-all` | Own only |
+| | `GET`, `PUT /api/notifications/preferences` | Own only |
+| Invitations | `POST /api/invitations/search`, `POST /api/invitations/{id}/respond` | Invited person |
+| Calendar | `GET /api/calendar?from=&to=` | Own workspaces |
+| Search | `GET /api/search?q=` | Own workspaces |
+| My tasks | `GET /api/users/me/tasks`, `GET /api/users/me/dashboard` | Authenticated (own data only) |
 | Workspaces | `POST`, `GET /api/workspaces` | Authenticated |
 | | `GET /api/workspaces/{id}` | Member |
-| | `PUT /api/workspaces/{id}`, `POST .../archive` | Owner |
+| | `PUT /api/workspaces/{id}`, `POST .../archive`, `.../unarchive`, `.../transfer-ownership` | Owner |
+| | `POST /api/workspaces/{id}/leave` | Member (not the Owner) |
+| | `GET /api/workspaces/{id}/audit-log` | Owner |
+| Labels | `GET`, `POST /api/workspaces/{id}/labels`, `PUT .../{labelId}` | Member |
+| | `DELETE /api/workspaces/{id}/labels/{labelId}` | Owner |
 | Members | `GET /api/workspaces/{id}/members` | Member |
 | | `GET /api/workspaces/{id}/member-candidates` | Owner |
-| | `POST /api/workspaces/{id}/members` (by `email` or `userId`) | Owner |
+| | `GET`, `POST /api/workspaces/{id}/invitations` (by `email` or `userId`), `DELETE .../{invitationId}` | Owner |
 | | `DELETE /api/workspaces/{id}/members/{userId}` | Owner |
 | Projects | `POST`, `GET /api/workspaces/{id}/projects` | Member |
 | | `GET`, `PUT /api/projects/{id}` | Member |
-| | `GET /api/projects/{id}/summary` | Member |
-| | `POST /api/projects/{id}/archive` | Owner |
+| | `GET /api/projects/{id}/summary`, `/roadmap`, `/comments` | Member |
+| | `POST /api/projects/{id}/archive`, `.../unarchive` | Owner |
+| Files | `GET`, `POST /api/projects/{id}/files`, `GET .../{fileId}/content`, `PUT .../{fileId}` | Member |
+| | `DELETE /api/projects/{id}/files/{fileId}` | Uploader or Owner |
+| Folders | `POST /api/projects/{id}/folders`, `PUT`, `DELETE .../{folderId}` | Member; deleting a folder with content: Owner |
 | Tasks | `POST`, `GET /api/projects/{id}/tasks` | Member |
-| | `GET`, `PUT`, `DELETE /api/tasks/{id}` | Member |
-| | `PUT /api/tasks/{id}/assignee` | Member |
+| | `GET`, `PATCH` (only the sent fields), `PUT` (all fields), `DELETE /api/tasks/{id}` | Member |
+| | `PUT /api/tasks/{id}/assignee`, `PUT /api/tasks/{id}/labels` | Member |
+| Plan | `GET /api/tasks/{id}/plan`, `POST .../steps`, `PUT`, `DELETE .../steps/{stepId}`, `PUT .../done`, `POST .../move` | Member |
+| Checklist | `GET`, `POST /api/tasks/{id}/checklist`, `PUT`, `DELETE .../{itemId}` | Member |
 | Comments | `POST`, `GET /api/tasks/{id}/comments` | Member |
 | | `PUT /api/comments/{id}` | Author only |
 | | `DELETE /api/comments/{id}` | Author or workspace Owner |
@@ -252,15 +318,19 @@ All endpoints except register, login and health require
 List endpoints are paginated (`page`, `pageSize`, max 50).
 
 - Projects: `status`, `search`, `includeArchived`
-- Tasks: `status`, `priority`, `assigneeUserId`, `search`, `sortBy`, `descending`
+- Tasks: `status`, `priority`, `assigneeUserId`, `labelId`, `search`, `sortBy`, `descending`
 - My tasks: `status`, `priority`, `workspaceId`, `search`, `due` (`Overdue`, `ThisWeek`), `includeCompleted`, `includeArchived`
 - Member candidates: `search`
 
 ## Business rules
 
-- The workspace creator becomes its Owner, and the Owner cannot be removed.
+- The workspace creator becomes its Owner. The Owner cannot be removed or leave before transferring the ownership, so a workspace always has exactly one.
+- One person can send 30 invitations a day, withdrawn ones included.
+- An invitation is valid for 7 days. It can be answered by the invited account, by an account with that verified address, or by an unverified account with that address that also holds the link.
+- Plan steps are finished in order: all sub-steps first, then the step, then the next one. Reopening goes backwards. Steps with finished work cannot be moved or deleted.
+- A task with a plan can be marked as done only when the whole plan is done.
 - Roles are per workspace.
-- Archived workspaces and projects are frozen: no new projects, tasks or comments, and no edits.
+- Archived workspaces and projects are frozen: nothing can be added or edited until the Owner restores them. A project cannot be restored while its workspace is archived.
 - A task assignee must be a member of the project's workspace.
 - Removing a member unassigns their tasks in that workspace only.
 - Workspaces and projects are archived, never deleted. Tasks and comments are deleted permanently.
@@ -271,23 +341,29 @@ List endpoints are paginated (`page`, `pageSize`, max 50).
 
 - Passwords hashed by ASP.NET Core Identity; lockout after 5 failed attempts for 15 minutes.
 - A wrong current password on the password-change endpoint counts toward lockout, so it cannot be used to guess passwords.
-- Fixed-window rate limiting on auth endpoints and password change (10 requests per minute per IP).
+- Fixed-window rate limiting on auth endpoints and password change (10 requests per minute per IP), and on renewals, invitations and uploads.
+- Refresh, reset, verification and invitation tokens are 256-bit random values. Only their hashes are stored, and links carry them in the URL fragment, which browsers do not send to servers.
+- "Forgot password" gives the same answer, in about the same time, for every address.
+- Uploads: allow-listed types, content checked against the extension, 10 MB per file, 100 MB per workspace, cleaned names. The content type never comes from the client, and downloads are always attachments with `nosniff`.
 - JWT validated for signature, issuer, audience and lifetime, plus the security stamp on every request.
 - Tenant isolation enforced in one pipeline behavior; IDOR-safe `404` responses.
 - Explicit CORS (no `AllowAnyOrigin`), HSTS in production, forwarded headers.
 - Unique-constraint violations map to `409`; unexpected errors return a generic `500` and are logged server-side.
-- Logs never contain passwords, tokens or emails.
+- Logs never contain passwords, tokens or emails, except with `Email:Provider=Log`, which is meant for development.
 - Containers run as non-root users; Nginx sends basic hardening headers.
 
 ## Known trade-offs
 
-- **Token storage:** the frontend keeps the JWT in `localStorage`. An XSS flaw could expose it. Tokens are short-lived (30 minutes) and there is no refresh token yet, so users sign in again after expiry.
-- **Per-request stamp check:** validating the security stamp costs one small database query per authenticated request. A short cache could trade a brief delay in invalidation for speed.
-- **No server-side logout:** logging out discards the token on the client; the token stays valid until it expires unless the password changes.
-- **User enumeration:** adding a member by email reveals whether an email is registered (owner-only). The "people I have worked with" list only shows people the caller already sees in their own workspaces.
+- **Token storage:** the frontend keeps both tokens in `localStorage`, where an XSS flaw could expose them. The web app and the API are on different sites, so a cookie would be a third-party cookie, which browsers increasingly block. Rotation with reuse detection limits what a stolen token is worth. With both parts on one domain, move the refresh token to an `HttpOnly` cookie.
+- **Per-request session check:** validating the security stamp and the session costs two small database queries per authenticated request. A short cache could trade a brief delay in invalidation for speed.
+- **User enumeration:** registering with an email that is taken says so. Invitations do not reveal whether an address has an account. The "people I have worked with" list only shows people the caller already sees in their own workspaces.
 - **Login timing:** an unknown email returns slightly faster than a wrong password.
-- **Adding members needs no consent:** an owner can add any registered user. Invitations are planned.
+- **Files in the database** are simple and transactional but use database storage, and each upload or download is held in memory. Implement `IFileStorage` with object storage for larger files.
+- **No virus scan** on uploads.
+- **Notifications** are polled once a minute while the tab is visible.
+- **Audit log** entries are kept forever; there is no retention setting yet.
 - **Migrations on startup** suit a single instance; use a separate migration step for larger deployments.
+- **Email delivery** is at least once: a crash right after sending can repeat a message.
 - **Rate limiting behind a proxy** needs the client IP from the platform. On Render it is read from `CF-Connecting-IP`; other hosts need their own `ForwardedHeaders` settings.
 - **Time zones:** due dates are stored in UTC. The "due this week" filter uses UTC while the grouping on the My tasks page uses the browser's clock, so they can differ near midnight.
 - **Search** uses `ToLower().Contains()` and does not use an index.
@@ -295,22 +371,24 @@ List endpoints are paginated (`page`, `pageSize`, max 50).
 
 ## Testing
 
-CI builds the backend, runs `dotnet test` against a PostgreSQL service container,
-builds the frontend, and builds both Docker images on every push and pull request.
-The `tests/` projects are owned by the team's testing lead.
+`tests/TeamDock.Tests` holds unit tests of the roadmap rules and tests of the real API on a real
+PostgreSQL: tenant isolation, roles, ownership transfer, archiving, partial updates, sessions,
+and the races between parallel requests. They need an empty throwaway database:
 
-Priority scenarios to cover:
-- IDOR on every route, including `member-candidates`, `summary` and `me/tasks`
-- Role checks (Owner versus Member) and comment permissions
-- Archive freezing for workspaces and projects
-- Unassignment on member removal, scoped to one workspace
-- Adding a member by `userId` for someone who shares no workspace (must be `404`)
-- Password change: old tokens rejected, new token accepted, lockout on repeated wrong current password
-- Concurrent member adds (unique constraint mapped to `409`)
+```bash
+docker run -d --name teamdock-test-db -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:17
+export ConnectionStrings__Default="Host=localhost;Port=55432;Database=postgres;Username=postgres;Password=test"
+dotnet test
+```
+
+`npm run check:messages` (in `frontend`) fails when an API message has no Arabic translation.
+CI runs both, lints and builds the frontend, and builds both Docker images on every push and
+pull request.
+
+Not covered yet: uploads, email delivery, refresh token reuse after the grace period, and the
+web interface.
 
 ## Roadmap
 
-Next small features: leave a workspace and transfer ownership, unarchive.
-Later: audit log, in-app notifications, refresh tokens, calendar, hierarchical task
-plans with dependencies, email (password reset, verification, invitations),
-file storage, and AI-assisted task breakdown.
+Object storage for files, real-time updates instead of polling, retention for the audit log,
+and AI-assisted task breakdown.

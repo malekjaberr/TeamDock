@@ -34,6 +34,9 @@ public class GetTasksQueryHandler
         if (request.AssigneeUserId.HasValue)
             query = query.Where(t => t.AssigneeUserId == request.AssigneeUserId.Value);
 
+        if (request.LabelId.HasValue)
+            query = query.Where(t => _db.TaskLabels.Any(x => x.TaskId == t.Id && x.LabelId == request.LabelId.Value));
+
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var term = request.Search.Trim().ToLower();
@@ -60,10 +63,7 @@ public class GetTasksQueryHandler
             .ThenBy(t => t.Id)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Select(t => new TaskResponse(
-                t.Id, t.ProjectId, t.Title, t.Description,
-                t.Status.ToString(), t.Priority.ToString(),
-                t.AssigneeUserId, t.CreatedAt, t.DueDate))
+            .SelectTaskResponses(_db)
             .ToListAsync(cancellationToken);
 
         return new PagedResult<TaskResponse>(items, request.Page, request.PageSize, total);

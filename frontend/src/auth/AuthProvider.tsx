@@ -1,34 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { login, register } from '../api/auth';
-import { setUnauthorizedHandler } from '../api/client';
+import { login, logout, register, toSession } from '../api/auth';
 import { queryClient } from '../lib/queryClient';
 import { AuthContext } from './AuthContext';
-import { clearSession, loadSession, saveSession } from './session';
-import type { Session } from './session';
+import { getSession, setSession, subscribeSession } from './session';
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(() => loadSession());
+  const session = useSyncExternalStore(subscribeSession, getSession);
+  const userId = session?.user.userId;
 
-  const signOut = useCallback(() => {
-    clearSession();
-    queryClient.clear(); // do not leak the previous user's data to the next one
-    setSession(null);
-  }, []);
+  // Do not leak one user's data to the next one, whichever tab or request ended the session.
+  useEffect(() => () => queryClient.clear(), [userId]);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const response = await login(email, password);
-    const next: Session = {
-      token: response.accessToken,
-      expiresAt: new Date(response.expiresAtUtc).getTime(),
-      user: {
-        userId: response.userId,
-        email: response.email,
-        displayName: response.displayName,
-      },
-    };
-    saveSession(next);
-    setSession(next);
+    setSession(toSession(await login(email, password)));
   }, []);
 
   const signUp = useCallback(
@@ -39,43 +24,16 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     [signIn],
   );
 
-  const replaceToken = useCallback((token: string, expiresAtUtc: string) => {
-    setSession((current) => {
-      if (!current) return current;
-      const next: Session = {
-        ...current,
-        token,
-        expiresAt: new Date(expiresAtUtc).getTime(),
-      };
-      saveSession(next);
-      return next;
-    });
+  const signOut = useCallback(() => {
+    const refreshToken = getSession()?.refreshToken;
+    setSession(null);
+    // Ends the session on the server too. Offline it simply expires there.
+    if (refreshToken) logout(refreshToken).catch(() => undefined);
   }, []);
 
-  // The API rejected our token: end the session.
-  useEffect(() => {
-    setUnauthorizedHandler(signOut);
-    return () => setUnauthorizedHandler(null);
-  }, [signOut]);
-
-  // Sign out automatically when the token expires.
-  useEffect(() => {
-    if (!session) return;
-    const remaining = Math.max(session.expiresAt - Date.now(), 0);
-    const timer = setTimeout(signOut, remaining);
-    return () => clearTimeout(timer);
-  }, [session, signOut]);
-
   const value = useMemo(
-    () => ({
-      user: session?.user ?? null,
-      isAuthenticated: session !== null,
-      signIn,
-      signUp,
-      signOut,
-      replaceToken,
-    }),
-    [session, signIn, signUp, signOut, replaceToken],
+    () => ({ user: session?.user ?? null, isAuthenticated: session !== null, signIn, signUp, signOut }),
+    [session, signIn, signUp, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

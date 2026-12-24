@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TeamDock.Application.Common.Abstractions;
+using TeamDock.Application.Common.Exceptions;
 
 namespace TeamDock.Infrastructure.Identity;
 
@@ -72,7 +73,7 @@ public class IdentityService : IIdentityService
 
         return user is null
             ? null
-            : new UserProfileResult(user.Id, user.Email!, user.DisplayName);
+            : new UserProfileResult(user.Id, user.Email!, user.DisplayName, user.EmailConfirmed);
     }
 
     public async Task<bool> UpdateDisplayNameAsync(
@@ -100,7 +101,7 @@ public class IdentityService : IIdentityService
         return await _userManager.Users
             .AsNoTracking()
             .Where(u => ids.Contains(u.Id))
-            .Select(u => new UserProfileResult(u.Id, u.Email!, u.DisplayName))
+            .Select(u => new UserProfileResult(u.Id, u.Email!, u.DisplayName, u.EmailConfirmed))
             .ToDictionaryAsync(u => u.UserId, cancellationToken);
     }
     public async Task<UserProfileResult?> FindByEmailAsync(
@@ -111,7 +112,7 @@ public class IdentityService : IIdentityService
 
         return user is null
             ? null
-            : new UserProfileResult(user.Id, user.Email!, user.DisplayName);
+            : new UserProfileResult(user.Id, user.Email!, user.DisplayName, user.EmailConfirmed);
     }
 
     public async Task<ChangePasswordResult> ChangePasswordAsync(
@@ -164,6 +165,52 @@ public class IdentityService : IIdentityService
             .FirstOrDefaultAsync(cancellationToken);
 
         return current is not null && current == securityStamp;
+    }
+
+    public Task<SessionUser?> GetSessionUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        _userManager.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new SessionUser(u.Id, u.Email!, u.DisplayName, u.SecurityStamp!))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<string>> ResetPasswordAsync(
+        Guid userId, string newPassword, CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString())
+            ?? throw new NotFoundException("User not found.");
+
+        var errors = new List<string>();
+        foreach (var validator in _userManager.PasswordValidators)
+        {
+            var validation = await validator.ValidateAsync(_userManager, user, newPassword);
+            errors.AddRange(validation.Errors.Select(e => e.Description));
+        }
+        if (errors.Count > 0)
+            return errors;
+
+        user.PasswordHash = _userManager.PasswordHasher.HashPassword(user, newPassword);
+        user.AccessFailedCount = 0;
+        user.LockoutEnd = null;
+        // The link was sent to this address, so opening it proves the address too.
+        user.EmailConfirmed = true;
+
+        // Also saves the user.
+        var result = await _userManager.UpdateSecurityStampAsync(user);
+        return result.Succeeded
+            ? []
+            : throw new ConflictException("The password could not be changed. Try again.");
+    }
+
+    public async Task ConfirmEmailAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString())
+            ?? throw new NotFoundException("User not found.");
+
+        user.EmailConfirmed = true;
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new ConflictException("The email could not be verified. Try again.");
     }
 
 }

@@ -1,18 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr" data-theme="dark">
 
 <head>
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeamDock</title>
+  <meta name="description" content="Workspaces, projects, tasks and files for small teams, in one place." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap"
     rel="stylesheet">
-  <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TeamDock</title>
-  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <!-- Before the first paint, so the page never flashes in the wrong theme or language. -->
+  <script>
+    try {
+      const root = document.documentElement;
+      if (localStorage.getItem('teamdock.theme') === 'light') root.dataset.theme = 'light';
+      const lang = localStorage.getItem('teamdock.lang') ?? (navigator.language.startsWith('ar') ? 'ar' : 'en');
+      if (lang === 'ar') { root.lang = 'ar'; root.dir = 'rtl'; }
+    } catch { }
+  </script>
 </head>
 
 <body>

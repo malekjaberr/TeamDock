@@ -1,20 +1,18 @@
 import type { ReactNode } from 'react';
 
 const tones = {
-  brand: 'bg-brand-500/15 text-brand-400',
-  accent: 'bg-accent-500/15 text-accent-500',
-  neutral: 'bg-ink-700 text-fg-muted',
+  brand: 'bg-brand-text/15 text-brand-text',
+  accent: 'bg-accent-text/15 text-accent-text',
+  ok: 'bg-ok-text/15 text-ok-text',
+  info: 'bg-info-text/15 text-info-text',
+  neutral: 'bg-raised text-fg-muted',
 };
 
-export default function Badge({
-  tone = 'neutral',
-  children,
-}: {
-  tone?: keyof typeof tones;
-  children: ReactNode;
-}) {
+export type Tone = keyof typeof tones;
+
+export default function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${tones[tone]}`}>
+    <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap ${tones[tone]}`}>
       {children}
     </span>
   );

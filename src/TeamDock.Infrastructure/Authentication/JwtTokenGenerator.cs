@@ -16,7 +16,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         _settings = options.Value;
     }
 
-    public AccessToken Generate(Guid userId, string email, string displayName, string securityStamp)
+    public AccessToken Generate(Guid userId, string email, string displayName, string securityStamp, Guid sessionId)
     {
         var claims = new[]
         {
@@ -24,6 +24,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         new Claim(JwtRegisteredClaimNames.Email, email),
         new Claim("name", displayName),
         new Claim("sstamp", securityStamp),
+        new Claim("sid", sessionId.ToString()),
         new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
     };
 

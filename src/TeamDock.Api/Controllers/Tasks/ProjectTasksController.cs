@@ -53,6 +53,7 @@ public class ProjectTasksController : ControllerBase
     [FromQuery] TaskItemStatus? status,
     [FromQuery] TaskItemPriority? priority,
     [FromQuery] Guid? assigneeUserId,
+    [FromQuery] Guid? labelId,
     [FromQuery] string? search,
     [FromQuery] TaskSortBy sortBy = TaskSortBy.CreatedAt,
     [FromQuery] bool descending = true,
@@ -61,7 +62,7 @@ public class ProjectTasksController : ControllerBase
     CancellationToken cancellationToken = default)
     {
         var query = new GetTasksQuery(
-            projectId, status, priority, assigneeUserId, search,
+            projectId, status, priority, assigneeUserId, labelId, search,
             sortBy, descending, page, pageSize);
 
         var response = await _sender.Send(query, cancellationToken);

@@ -14,6 +14,9 @@ export type MyTask = {
   dueDate: string | null;
   createdAt: string;
   isFrozen: boolean;
+  planDone: number;
+  planTotal: number;
+  commentCount: number;
 };
 
 export type MyTasksDue = 'Overdue' | 'ThisWeek';

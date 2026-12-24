@@ -17,7 +17,8 @@ public class WorkspaceMembershipConfiguration : IEntityTypeConfiguration<Workspa
         builder.Property(m => m.Role)
             .IsRequired()
             .HasConversion<string>()
-            .HasMaxLength(20);
+            .HasMaxLength(20)
+            .IsConcurrencyToken();
 
         builder.Property(m => m.JoinedAt)
             .IsRequired();

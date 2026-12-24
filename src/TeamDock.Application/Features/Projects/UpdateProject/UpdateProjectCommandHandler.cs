@@ -19,9 +19,7 @@ public class UpdateProjectCommandHandler : IRequestHandler<UpdateProjectCommand,
         UpdateProjectCommand request,
         CancellationToken cancellationToken)
     {
-        var project = await _db.Projects
-            .FirstOrDefaultAsync(p => p.Id == request.ProjectId, cancellationToken)
-            ?? throw new NotFoundException("Project not found.");
+        var project = await _db.GetWritableProjectAsync(request.ProjectId, cancellationToken);
 
         project.Update(request.Name, request.Description, request.Status, request.Deadline);
 

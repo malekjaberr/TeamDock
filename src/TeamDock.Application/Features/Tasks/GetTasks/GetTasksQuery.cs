@@ -18,6 +18,7 @@ public record GetTasksQuery(
     TaskItemStatus? Status,
     TaskItemPriority? Priority,
     Guid? AssigneeUserId,
+    Guid? LabelId,
     string? Search,
     TaskSortBy SortBy,
     bool Descending,

@@ -6,36 +6,44 @@ export type SessionUser = {
 
 export type Session = {
   token: string;
-  expiresAt: number; // milliseconds since epoch
+  refreshToken: string;
+  expiresAt: number; // of the access token, in milliseconds since epoch
   user: SessionUser;
 };
 
 const KEY = 'teamdock.session';
+const listeners = new Set<() => void>();
 
-export function saveSession(session: Session) {
-  localStorage.setItem(KEY, JSON.stringify(session));
-}
+let cachedRaw: string | null = null;
+let cached: Session | null = null;
 
-export function clearSession() {
-  localStorage.removeItem(KEY);
-}
-
-export function loadSession(): Session | null {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const session = JSON.parse(raw) as Session;
-    if (session.expiresAt <= Date.now()) {
-      clearSession();
-      return null;
+/** Reads storage every time, so all tabs share one session. Returns a stable object while it is unchanged. */
+export function getSession(): Session | null {
+  const raw = localStorage.getItem(KEY);
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    try {
+      const parsed = raw ? (JSON.parse(raw) as Session) : null;
+      // Sessions saved before refresh tokens existed cannot be renewed.
+      cached = parsed?.refreshToken ? parsed : null;
+    } catch {
+      cached = null;
     }
-    return session;
-  } catch {
-    clearSession();
-    return null;
   }
+  return cached;
 }
 
-export function getToken(): string | null {
-  return loadSession()?.token ?? null;
+export function setSession(session: Session | null) {
+  if (session) localStorage.setItem(KEY, JSON.stringify(session));
+  else localStorage.removeItem(KEY);
+  listeners.forEach((l) => l());
+}
+
+export function subscribeSession(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener('storage', listener); // changes made by other tabs
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
 }

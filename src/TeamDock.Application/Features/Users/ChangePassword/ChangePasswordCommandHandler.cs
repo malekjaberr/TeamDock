@@ -12,18 +12,21 @@ public class ChangePasswordCommandHandler
 {
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityService _identityService;
-    private readonly IJwtTokenGenerator _tokenGenerator;
+    private readonly IApplicationDbContext _db;
+    private readonly ISessionService _sessions;
     private readonly ILogger<ChangePasswordCommandHandler> _logger;
 
     public ChangePasswordCommandHandler(
         ICurrentUser currentUser,
         IIdentityService identityService,
-        IJwtTokenGenerator tokenGenerator,
+        IApplicationDbContext db,
+        ISessionService sessions,
         ILogger<ChangePasswordCommandHandler> logger)
     {
         _currentUser = currentUser;
         _identityService = identityService;
-        _tokenGenerator = tokenGenerator;
+        _db = db;
+        _sessions = sessions;
         _logger = logger;
     }
 
@@ -61,10 +64,16 @@ public class ChangePasswordCommandHandler
         _logger.LogInformation("Password changed for user {UserId}", userId);
 
         // The security stamp changed, so every older token is now rejected.
-        // Issue a fresh one so this session continues.
-        var token = _tokenGenerator.Generate(
-            userId, result.Email!, result.DisplayName!, result.SecurityStamp!);
+        // End all sessions and start a fresh one, so only this device stays signed in.
+        var tokens = await _db.WithLockAsync(userId, async () =>
+        {
+            await _sessions.EndAllAsync(userId, cancellationToken);
+            var started = _sessions.Start(new SessionUser(
+                userId, result.Email!, result.DisplayName!, result.SecurityStamp!));
+            await _db.SaveChangesAsync(cancellationToken);
+            return started;
+        }, cancellationToken);
 
-        return new ChangePasswordResponse(token.Token, token.ExpiresAtUtc);
+        return new ChangePasswordResponse(tokens.AccessToken, tokens.ExpiresAtUtc, tokens.RefreshToken);
     }
 }

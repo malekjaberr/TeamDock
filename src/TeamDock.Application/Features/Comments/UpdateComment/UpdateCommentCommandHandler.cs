@@ -1,65 +1,57 @@
-using MediatR;
-using Microsoft.EntityFrameworkCore;
-using TeamDock.Application.Common.Abstractions;
-using TeamDock.Application.Common.Exceptions;
 using TeamDock.Application.Features.Comments.CreateComment;
+using TeamDock.Domain.Notifications;
 
 namespace TeamDock.Application.Features.Comments.UpdateComment;
 
-public class UpdateCommentCommandHandler : IRequestHandler<UpdateCommentCommand, CommentResponse>
+public class UpdateCommentCommandHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, IIdentityService identityService, INotifier notifier)
+    : IRequestHandler<UpdateCommentCommand, CommentResponse>
 {
-    private readonly IApplicationDbContext _db;
-    private readonly ICurrentUser _currentUser;
-    private readonly IIdentityService _identityService;
-
-    public UpdateCommentCommandHandler(
-        IApplicationDbContext db,
-        ICurrentUser currentUser,
-        IIdentityService identityService)
+    public async Task<CommentResponse> Handle(UpdateCommentCommand request, CancellationToken cancellationToken)
     {
-        _db = db;
-        _currentUser = currentUser;
-        _identityService = identityService;
-    }
-
-    public async Task<CommentResponse> Handle(
-        UpdateCommentCommand request,
-        CancellationToken cancellationToken)
-    {
-        var userId = _currentUser.UserId
-            ?? throw new UnauthorizedException("Authentication is required.");
-
-        var comment = await _db.Comments
-            .FirstOrDefaultAsync(c => c.Id == request.CommentId, cancellationToken)
+        var me = currentUser.RequireUserId();
+        var comment = await db.Comments.FirstOrDefaultAsync(c => c.Id == request.CommentId, cancellationToken)
             ?? throw new NotFoundException("Comment not found.");
 
-        if (comment.AuthorUserId != userId)
+        if (comment.AuthorUserId != me)
             throw new ForbiddenException("Only the author can edit this comment.");
 
-        var task = await _db.Tasks
-            .AsNoTracking()
-            .FirstAsync(t => t.Id == comment.TaskId, cancellationToken);
+        var (task, project) = await db.GetWritableTaskAsync(comment.TaskId, cancellationToken);
+        var author = await identityService.GetProfileAsync(me, cancellationToken)
+            ?? throw new NotFoundException("User not found.");
 
-        var project = await _db.Projects
-            .AsNoTracking()
-            .FirstAsync(p => p.Id == task.ProjectId, cancellationToken);
+        var existing = await db.CommentMentions.Where(m => m.CommentId == comment.Id).ToListAsync(cancellationToken);
+        var existingIds = existing.Select(m => m.UserId).ToHashSet();
 
-        var workspaceIsArchived = await _db.Workspaces
-            .AsNoTracking()
-            .Where(w => w.Id == project.WorkspaceId)
-            .Select(w => w.IsArchived)
-            .FirstAsync(cancellationToken);
+        // Someone mentioned earlier may have left since; editing the text must still work.
+        var stillMembers = await db.WorkspaceMemberships
+            .Where(m => m.WorkspaceId == project.WorkspaceId && existingIds.Contains(m.UserId))
+            .Select(m => m.UserId)
+            .ToListAsync(cancellationToken);
+        var requested = (request.MentionedUserIds ?? [])
+            .Where(id => !existingIds.Contains(id) || stillMembers.Contains(id))
+            .ToList();
 
-        project.EnsureTasksCanBeModified(workspaceIsArchived);
+        var mentions = await db.ResolveMentionsAsync(
+            identityService, project.WorkspaceId, request.Content, requested, cancellationToken);
+        var added = mentions.Where(m => !existingIds.Contains(m.UserId)).ToList();
 
         comment.Edit(request.Content);
-        await _db.SaveChangesAsync(cancellationToken);
+        db.CommentMentions.RemoveRange(existing.Where(e => mentions.All(m => m.UserId != e.UserId)));
+        db.CommentMentions.AddRange(added.ToEntities(comment.Id));
 
-        var author = await _identityService.GetProfileAsync(userId, cancellationToken)
-            ?? throw new NotFoundException("User not found.");
+        await notifier.NotifyAsync(
+            added.Select(m => (Guid?)m.UserId),
+            new NotificationEvent(
+                NotificationType.Mentioned, me,
+                $"{author.DisplayName} mentioned you in \"{task.Title}\".",
+                project.WorkspaceId, project.Id, task.Id),
+            cancellationToken);
+
+        await db.SaveChangesAsync(cancellationToken);
 
         return new CommentResponse(
             comment.Id, comment.TaskId, comment.AuthorUserId, author.DisplayName,
-            comment.Content, comment.CreatedAt, comment.UpdatedAt);
+            comment.Content, comment.CreatedAt, comment.UpdatedAt, mentions);
     }
 }

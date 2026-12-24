@@ -29,8 +29,26 @@ services:
       Database__MigrateOnStartup: "true"
       Cors__AllowedOrigins__0: ${CORS_ORIGINS}
       Cors__AllowedOrigins__1: http://localhost:5173
+      Cors__AllowedOrigins__2: http://localhost:3000
+      App__WebUrl: ${WEB_URL:-http://localhost:3000}
+      # By default every message lands in the local inbox at http://localhost:8025 and nobody
+      # else receives it. Set these in .env to send real email.
+      Email__Provider: ${EMAIL_PROVIDER:-Smtp}
+      Email__FromAddress: ${EMAIL_FROM:-teamdock@localhost.test}
+      Email__ApiKey: ${EMAIL_API_KEY:-}
+      Email__SmtpHost: ${SMTP_HOST:-mailpit}
+      Email__SmtpPort: ${SMTP_PORT:-1025}
+      Email__SmtpUser: ${SMTP_USER:-}
+      Email__SmtpPassword: ${SMTP_PASSWORD:-}
+      Email__SmtpUseTls: ${SMTP_USE_TLS:-false}
     ports:
       - "8080:8080"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: teamdock-mailpit
+    ports:
+      - "127.0.0.1:8025:8025"
 
   web:
     build:

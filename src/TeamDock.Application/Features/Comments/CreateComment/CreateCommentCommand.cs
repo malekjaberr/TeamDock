@@ -1,9 +1,6 @@
-using MediatR;
-using TeamDock.Application.Common.Security;
-
 namespace TeamDock.Application.Features.Comments.CreateComment;
 
-public record CreateCommentCommand(Guid TaskId, string Content)
+public record CreateCommentCommand(Guid TaskId, string Content, IReadOnlyList<Guid>? MentionedUserIds = null)
     : IRequest<CommentResponse>, IRequireTaskMember;
 
 public record CommentResponse(
@@ -13,4 +10,5 @@ public record CommentResponse(
     string AuthorDisplayName,
     string Content,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    IReadOnlyList<MentionResponse> Mentions);

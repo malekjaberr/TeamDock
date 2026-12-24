@@ -9,11 +9,14 @@ public class UpdateProfileCommandHandler : IRequestHandler<UpdateProfileCommand,
 {
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityService _identityService;
+    private readonly IEmailQueue _emailQueue;
 
-    public UpdateProfileCommandHandler(ICurrentUser currentUser, IIdentityService identityService)
+    public UpdateProfileCommandHandler(
+        ICurrentUser currentUser, IIdentityService identityService, IEmailQueue emailQueue)
     {
         _currentUser = currentUser;
         _identityService = identityService;
+        _emailQueue = emailQueue;
     }
 
     public async Task<ProfileResponse> Handle(
@@ -32,6 +35,7 @@ public class UpdateProfileCommandHandler : IRequestHandler<UpdateProfileCommand,
         var profile = await _identityService.GetProfileAsync(userId, cancellationToken)
             ?? throw new NotFoundException("User not found.");
 
-        return new ProfileResponse(profile.UserId, profile.Email, profile.DisplayName);
+        return new ProfileResponse(
+            profile.UserId, profile.Email, profile.DisplayName, profile.EmailConfirmed, _emailQueue.IsEnabled);
     }
 }

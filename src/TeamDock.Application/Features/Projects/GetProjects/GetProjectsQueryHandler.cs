@@ -4,6 +4,8 @@ using TeamDock.Application.Common.Abstractions;
 using TeamDock.Application.Common.Models;
 using TeamDock.Application.Features.Projects.CreateProject;
 
+using TeamDock.Domain.Tasks;
+
 namespace TeamDock.Application.Features.Projects.GetProjects;
 
 public class GetProjectsQueryHandler
@@ -50,7 +52,9 @@ public class GetProjectsQueryHandler
                 p.Status.ToString(),
                 p.Deadline,
                 p.CreatedAt,
-                p.IsArchived))
+                p.IsArchived,
+                _db.Tasks.Count(t => t.ProjectId == p.Id),
+                _db.Tasks.Count(t => t.ProjectId == p.Id && t.Status == TaskItemStatus.Done)))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<ProjectResponse>(items, request.Page, request.PageSize, total);
