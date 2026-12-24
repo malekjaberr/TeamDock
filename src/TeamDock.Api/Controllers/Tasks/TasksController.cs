@@ -1,3 +1,4 @@
+using TeamDock.Application.Features.Labels;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -44,8 +45,8 @@ public class TasksController : ControllerBase
     CancellationToken cancellationToken)
     {
         var command = new UpdateTaskCommand(
-            taskId, request.Title, request.Description,
-            request.Status, request.Priority, request.DueDate);
+            taskId, request.Title, request.Description ?? string.Empty,
+            request.Status, request.Priority, request.DueDate, ClearDueDate: request.DueDate is null);
 
         var response = await _sender.Send(command, cancellationToken);
         return Ok(response);
@@ -76,4 +77,21 @@ public class TasksController : ControllerBase
         await _sender.Send(new DeleteTaskCommand(taskId), cancellationToken);
         return NoContent();
     }
+
+    /// Replaces the labels of the task.
+    [HttpPut("{taskId:guid}/labels")]
+    [ProducesResponseType(typeof(TaskResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetLabels(
+        Guid taskId, SetTaskLabelsRequest request, CancellationToken cancellationToken) =>
+        Ok(await _sender.Send(new SetTaskLabelsCommand(taskId, request.LabelIds), cancellationToken));
+
+    /// Changes only the fields that are sent.
+    [HttpPatch("{taskId:guid}")]
+    [ProducesResponseType(typeof(TaskResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Patch(
+        Guid taskId, PatchTaskRequest request, CancellationToken cancellationToken) =>
+        Ok(await _sender.Send(new UpdateTaskCommand(
+            taskId, request.Title, request.Description, request.Status, request.Priority,
+            request.DueDate, request.ClearDueDate), cancellationToken));
 }

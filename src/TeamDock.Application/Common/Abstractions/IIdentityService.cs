@@ -16,7 +16,7 @@ public record LoginUserResult(
     string? DisplayName,
     string? SecurityStamp = null);
 
-public record UserProfileResult(Guid UserId, string Email, string DisplayName);
+public record UserProfileResult(Guid UserId, string Email, string DisplayName, bool EmailConfirmed);
 
 public enum ChangePasswordStatus
 {
@@ -67,4 +67,14 @@ public interface IIdentityService
 
     Task<bool> IsSecurityStampValidAsync(
         Guid userId, string securityStamp, CancellationToken cancellationToken);
+
+    Task<SessionUser?> GetSessionUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// Sets a new password, ends the lockout and rotates the security stamp. Everything pending in
+    /// the unit of work is saved with it. Returns the policy errors, and saves nothing if there are any.
+    Task<IReadOnlyList<string>> ResetPasswordAsync(
+        Guid userId, string newPassword, CancellationToken cancellationToken);
+
+    /// Saves the pending unit of work too.
+    Task ConfirmEmailAsync(Guid userId, CancellationToken cancellationToken);
 }

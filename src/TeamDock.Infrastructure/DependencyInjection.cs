@@ -5,6 +5,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TeamDock.Application.Common.Abstractions;
 using TeamDock.Infrastructure.Authentication;
+using TeamDock.Infrastructure.Email;
+using TeamDock.Infrastructure.Files;
 using TeamDock.Infrastructure.Identity;
 using TeamDock.Infrastructure.Persistence;
 
@@ -55,6 +57,20 @@ public static class DependencyInjection
 
         services.AddScoped<IApplicationDbContext>(sp =>
         sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<AuditRecorder>();
+
+        // Files
+        services.AddScoped<IFileStorage, DatabaseFileStorage>();
+
+        // Email
+        var emailSection = configuration.GetSection(EmailSettings.SectionName);
+        (emailSection.Get<EmailSettings>() ?? new EmailSettings()).Validate();
+        services.Configure<EmailSettings>(emailSection);
+        services.AddHttpClient<IEmailSender, EmailSender>();
+        services.AddScoped<IEmailQueue, EmailQueue>();
+        services.AddSingleton<IAppLinks, AppLinks>();
+        services.AddSingleton<OutboxSignal>();
+        services.AddHostedService<EmailDispatcher>();
 
         return services;
     }

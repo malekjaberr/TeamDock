@@ -19,8 +19,9 @@ public static class CorsExtensions
                 if (origins.Length > 0)
                 {
                     policy.WithOrigins(origins)
-                          .WithMethods("GET", "POST", "PUT", "DELETE")
-                          .WithHeaders("Authorization", "Content-Type");
+                          .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+                          .WithHeaders("Authorization", "Content-Type")
+                          .WithExposedHeaders("Content-Disposition");
                 }
             });
         });

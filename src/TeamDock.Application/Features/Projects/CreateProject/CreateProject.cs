@@ -20,4 +20,7 @@ public record ProjectResponse(
     string Status,
     DateTime? Deadline,
     DateTime CreatedAt,
-    bool IsArchived);
+    bool IsArchived,
+    // Filled in lists only.
+    int TotalTasks = 0,
+    int DoneTasks = 0);

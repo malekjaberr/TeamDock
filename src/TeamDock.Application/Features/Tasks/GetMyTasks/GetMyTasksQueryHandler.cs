@@ -95,7 +95,10 @@ public class GetMyTasksQueryHandler
                 x.Task.Priority.ToString(),
                 x.Task.DueDate,
                 x.Task.CreatedAt,
-                x.Project.IsArchived || x.Workspace.IsArchived))
+                x.Project.IsArchived || x.Workspace.IsArchived,
+                _db.PlanSteps.Count(s => s.TaskId == x.Task.Id && s.IsDone),
+                _db.PlanSteps.Count(s => s.TaskId == x.Task.Id),
+                _db.Comments.Count(c => c.TaskId == x.Task.Id)))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<MyTaskResponse>(items, request.Page, request.PageSize, total);

@@ -1,4 +1,4 @@
-import { request } from './client';
+import { del, post, request } from './client';
 import type { Role } from './workspaces';
 
 export type Member = {
@@ -17,7 +17,19 @@ export type MemberCandidate = {
   sharedWorkspaceCount: number;
 };
 
-export type AddMemberTarget = { email: string } | { userId: string };
+export type InviteTarget = { email: string } | { userId: string };
+
+export type Invitation = {
+  id: string;
+  email: string;
+  createdAt: string;
+  expiresAt: string;
+  isExpired: boolean;
+  /** Returned once, when the invitation is created. */
+  link: string | null;
+};
+
+export type MyInvitation = { id: string; workspaceName: string; invitedBy: string; expiresAt: string };
 
 export const getMembers = (workspaceId: string) =>
   request<Member[]>(`/api/workspaces/${workspaceId}/members`);
@@ -27,11 +39,20 @@ export const getMemberCandidates = (workspaceId: string, search: string) =>
     `/api/workspaces/${workspaceId}/member-candidates${search ? `?search=${encodeURIComponent(search)}` : ''}`,
   );
 
-export const addMember = (workspaceId: string, target: AddMemberTarget) =>
-  request<Member>(`/api/workspaces/${workspaceId}/members`, {
-    method: 'POST',
-    body: JSON.stringify(target),
-  });
-
 export const removeMember = (workspaceId: string, userId: string) =>
-  request<void>(`/api/workspaces/${workspaceId}/members/${userId}`, { method: 'DELETE' });
+  del(`/api/workspaces/${workspaceId}/members/${userId}`);
+
+export const getInvitations = (workspaceId: string) =>
+  request<Invitation[]>(`/api/workspaces/${workspaceId}/invitations`);
+
+export const inviteMember = (workspaceId: string, target: InviteTarget) =>
+  post<Invitation>(`/api/workspaces/${workspaceId}/invitations`, target);
+
+export const revokeInvitation = (workspaceId: string, id: string) =>
+  del(`/api/workspaces/${workspaceId}/invitations/${id}`);
+
+export const getMyInvitations = (token: string | null) =>
+  post<MyInvitation[]>('/api/invitations/search', { token });
+
+export const respondToInvitation = (id: string, accept: boolean, token: string | null) =>
+  post<{ workspaceId: string | null }>(`/api/invitations/${id}/respond`, { accept, token });

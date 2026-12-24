@@ -1,60 +1,43 @@
-using MediatR;
-using Microsoft.EntityFrameworkCore;
-using TeamDock.Application.Common.Abstractions;
-using TeamDock.Application.Common.Exceptions;
+using TeamDock.Domain.Notifications;
 
 namespace TeamDock.Application.Features.Tasks.CreateTask;
 
-public class CreateTaskCommandHandler : IRequestHandler<CreateTaskCommand, TaskResponse>
+public class CreateTaskCommandHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, IIdentityService identityService, INotifier notifier)
+    : IRequestHandler<CreateTaskCommand, TaskResponse>
 {
-    private readonly IApplicationDbContext _db;
-
-    public CreateTaskCommandHandler(IApplicationDbContext db)
+    public async Task<TaskResponse> Handle(CreateTaskCommand request, CancellationToken cancellationToken)
     {
-        _db = db;
-    }
-
-    public async Task<TaskResponse> Handle(
-        CreateTaskCommand request,
-        CancellationToken cancellationToken)
-    {
-        var project = await _db.Projects
-            .FirstOrDefaultAsync(p => p.Id == request.ProjectId, cancellationToken)
+        var me = currentUser.RequireUserId();
+        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == request.ProjectId, cancellationToken)
             ?? throw new NotFoundException("Project not found.");
 
-        var workspaceIsArchived = await _db.Workspaces
+        var workspaceIsArchived = await db.Workspaces
             .AsNoTracking()
             .Where(w => w.Id == project.WorkspaceId)
             .Select(w => w.IsArchived)
             .FirstAsync(cancellationToken);
 
-        if (request.AssigneeUserId.HasValue)
-        {
-            var assigneeIsMember = await _db.WorkspaceMemberships
-                .AsNoTracking()
-                .AnyAsync(
-                    m => m.WorkspaceId == project.WorkspaceId
-                         && m.UserId == request.AssigneeUserId.Value,
-                    cancellationToken);
-
-            if (!assigneeIsMember)
-                throw new BadRequestException("Assignee must be a member of the workspace.");
-        }
+        await db.EnsureAssigneeIsMemberAsync(project.WorkspaceId, request.AssigneeUserId, cancellationToken);
 
         var task = project.CreateTask(
-            request.Title,
-            request.Description,
-            request.Priority,
-            request.AssigneeUserId,
-            request.DueDate,
-            workspaceIsArchived);
+            request.Title, request.Description, request.Priority,
+            request.AssigneeUserId, request.DueDate, workspaceIsArchived, me);
+        db.Tasks.Add(task);
 
-        _db.Tasks.Add(task);
-        await _db.SaveChangesAsync(cancellationToken);
+        if (task.AssigneeUserId.HasValue)
+        {
+            var actor = await identityService.GetProfileAsync(me, cancellationToken);
+            await notifier.NotifyAsync(
+                [task.AssigneeUserId],
+                new NotificationEvent(
+                    NotificationType.TaskAssigned, me,
+                    $"{actor?.DisplayName} assigned you \"{task.Title}\".",
+                    project.WorkspaceId, project.Id, task.Id),
+                cancellationToken);
+        }
 
-        return new TaskResponse(
-            task.Id, task.ProjectId, task.Title, task.Description,
-            task.Status.ToString(), task.Priority.ToString(),
-            task.AssigneeUserId, task.CreatedAt, task.DueDate);
+        await db.SaveChangesAsync(cancellationToken);
+        return await db.GetTaskResponseAsync(task.Id, cancellationToken);
     }
 }

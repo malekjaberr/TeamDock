@@ -54,7 +54,8 @@ public class GlobalExceptionHandler : IExceptionHandler
         }
 
         httpContext.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
-        await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
+        // The runtime type matters: serialized as ProblemDetails, the per-field errors would be dropped.
+        await httpContext.Response.WriteAsJsonAsync(problem, problem.GetType(), cancellationToken);
 
         return true;
     }

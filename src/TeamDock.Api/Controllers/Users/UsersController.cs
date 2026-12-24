@@ -1,3 +1,5 @@
+using TeamDock.Application.Features.Workspaces;
+using TeamDock.Application.Features.Identity;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -88,4 +90,18 @@ public class UsersController : ControllerBase
 
         return Ok(response);
     }
+
+    [HttpPost("me/email-confirmation")]
+    [EnableRateLimiting(RateLimitingExtensions.EmailPolicy)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> SendEmailConfirmation(CancellationToken cancellationToken)
+    {
+        await _sender.Send(new SendEmailConfirmationCommand(), cancellationToken);
+        return Accepted();
+    }
+
+    [HttpGet("me/dashboard")]
+    [ProducesResponseType(typeof(DashboardResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDashboard(CancellationToken cancellationToken) =>
+        Ok(await _sender.Send(new GetDashboardQuery(), cancellationToken));
 }

@@ -4,6 +4,7 @@ using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using TeamDock.Application.Common.Abstractions;
 using TeamDock.Application.Common.Behaviors;
+using TeamDock.Application.Common.Notifications;
 using TeamDock.Application.Common.Security;
 
 namespace TeamDock.Application;
@@ -18,7 +19,6 @@ public static class DependencyInjection
         {
             cfg.RegisterServicesFromAssembly(assembly);
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
-            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             cfg.AddOpenBehavior(typeof(WorkspaceAuthorizationBehavior<,>));
         });
 
@@ -27,6 +27,9 @@ public static class DependencyInjection
         services.AddScoped<IWorkspaceAccess, WorkspaceAccess>();
 
         services.AddScoped<IWorkspaceContext, WorkspaceContext>();
+
+        services.AddScoped<ISessionService, SessionService>();
+        services.AddScoped<INotifier, Notifier>();
 
         return services;
     }

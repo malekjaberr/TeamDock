@@ -1,75 +1,79 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
+import { useAuth } from '../auth/useAuth';
+import HeroDemo from '../components/landing/HeroDemo';
+import { BoardSample, CommentsSample, HistorySample } from '../components/landing/Samples';
+import { buttonClass } from '../components/ui/buttonStyles';
+import Icon from '../components/ui/Icon';
+import type { IconName } from '../components/ui/Icon';
+import { t } from '../lib/i18n';
 
-const features = [
-  { title: 'Isolated workspaces', text: "Every workspace has its own members, projects and tasks. Nobody sees data from a workspace they don't belong to." },
-  { title: 'Roles per workspace', text: 'Be an Owner in one workspace and a Member in another. Owners manage people, settings and archiving.' },
-  { title: 'Projects that stay organized', text: 'Track status and deadlines, filter and search, and archive finished work instead of losing it.' },
-  { title: 'Tasks with clear owners', text: 'Set priority and due dates, assign to teammates, and sort by what matters most.' },
-  { title: 'Discussion on every task', text: 'Comment right where the work happens. Authors edit their own comments, owners can moderate.' },
-  { title: 'Secure by design', text: 'Signed tokens, account lockout and rate limiting protect every sign-in.' },
+const more: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'calendar', title: t('Calendar'), text: t('Task due dates and project deadlines from every workspace, by month or week.') },
+  { icon: 'folder', title: t('Files'), text: t('Folders inside each project, open only to the members of its workspace.') },
+  { icon: 'bell', title: t('Notifications'), text: t('In the app or by email. You choose which ones reach you.') },
+  { icon: 'mail', title: t('Invitations'), text: t('People join when they accept, and ownership can be handed over.') },
 ];
 
-const steps = [
-  { n: '01', title: 'Create a workspace', text: 'Sign up and start your own space. You become its Owner automatically.' },
-  { n: '02', title: 'Add your team', text: 'Add registered teammates by email and organize work into projects.' },
-  { n: '03', title: 'Ship the work', text: 'Assign tasks, discuss in comments and move everything to Done.' },
-];
+function Feature({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6 border-t border-line pt-10 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-14">
+      <div>
+        <h2 className="font-display text-2xl leading-tight font-semibold text-balance">{title}</h2>
+        <p className="pt-3 text-fg-muted">{text}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export default function LandingPage() {
+  const { isAuthenticated } = useAuth();
   return (
-    <div className="flex flex-col items-center">
-      <section className="flex max-w-3xl flex-col items-center gap-6 px-6 pt-20 text-center">
-        <span className="rounded-full border border-ink-700 bg-ink-800 px-4 py-2 text-sm font-semibold text-accent-500">
-          Workspaces · Projects · Tasks
-        </span>
-        <h1 className="font-display text-5xl font-bold leading-tight md:text-6xl">
-          Your team's work, <span className="text-brand-500">docked</span> in one place.
-        </h1>
-        <p className="max-w-xl text-lg text-fg-muted">
-          Create workspaces, invite teammates, organize projects and move tasks from Todo to Done,
-          with comments and roles that keep every team's data separate.
-        </p>
-        <div className="flex flex-wrap justify-center gap-4 pt-2">
-          <Link to="/register"><Button>Get started free</Button></Link>
-          <Link to="/login"><Button variant="secondary">Sign in</Button></Link>
+    <div className="flex flex-col gap-16 pt-10 pb-20 md:gap-20 md:pt-16">
+      <section className="flex min-w-0 flex-col gap-12">
+        <div className="grid items-end gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-14">
+          <h1 className="font-display text-4xl leading-[1.15] font-semibold text-balance sm:text-5xl lg:text-6xl">
+            {t('Give every task a route, and your team always knows the next step.')}
+          </h1>
+          <div className="flex flex-col items-start gap-5">
+            <p className="text-lg text-fg-muted">
+              {t('TeamDock keeps workspaces, projects, tasks and conversations together. Steps open one at a time, in the order you set.')}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {isAuthenticated
+                ? <Link to="/app" className={buttonClass()}>{t('Open app')}</Link>
+                : (
+                  <>
+                    <Link to="/register" className={buttonClass()}>{t('Create an account')}</Link>
+                    <Link to="/login" className={buttonClass('secondary')}>{t('Sign in')}</Link>
+                  </>
+                )}
+            </div>
+          </div>
         </div>
+        <HeroDemo />
       </section>
 
-      <section id="features" className="w-full max-w-6xl px-6 pt-24">
-        <h2 className="text-center font-display text-3xl font-bold md:text-4xl">
-          Everything a team needs, nothing it doesn't
-        </h2>
-        <div className="grid gap-5 pt-10 md:grid-cols-2 lg:grid-cols-3">
-          {features.map((f) => (
-            <Card key={f.title} interactive className="flex flex-col gap-3">
-              <h3 className="font-display text-xl font-bold">{f.title}</h3>
-              <p className="leading-relaxed text-fg-muted">{f.text}</p>
-            </Card>
-          ))}
-        </div>
-      </section>
+      <Feature title={t('A board that shows how far each task has come')} text={t('Drag tasks between columns. Labels, due dates and roadmap progress are visible without opening anything.')}>
+        <BoardSample />
+      </Feature>
+      <Feature title={t('Talk where the work is')} text={t('Comments live on the task. Mention a teammate and they hear about it right away.')}>
+        <CommentsSample />
+      </Feature>
+      <Feature title={t('Know who changed what')} text={t('Owners see every change with the value before and after, so nothing gets lost.')}>
+        <HistorySample />
+      </Feature>
 
-      <section id="how" className="grid w-full max-w-6xl gap-8 px-6 pt-20 md:grid-cols-3">
-        {steps.map((s) => (
-          <div key={s.n} className="flex flex-col gap-2">
-            <span className="font-display text-5xl font-bold text-brand-500">{s.n}</span>
-            <h3 className="font-display text-xl font-bold">{s.title}</h3>
-            <p className="text-fg-muted">{s.text}</p>
+      <dl className="grid gap-x-10 gap-y-8 border-t border-line pt-10 sm:grid-cols-2 lg:grid-cols-4">
+        {more.map((m) => (
+          <div key={m.title}>
+            <Icon name={m.icon} size={22} className="mb-3" />
+            <dt className="font-semibold">{m.title}</dt>
+            <dd className="text-fg-muted">{m.text}</dd>
           </div>
         ))}
-      </section>
-
-      <section className="mt-20 w-full max-w-6xl px-6">
-        <div className="flex flex-col items-center gap-5 rounded-3xl bg-linear-to-br from-brand-500 to-brand-700 px-6 py-14 text-center">
-          <h2 className="max-w-xl font-display text-3xl font-bold md:text-4xl">
-            Ready to dock your team's work?
-          </h2>
-          <p className="text-white/80">Create your first workspace in under a minute.</p>
-          <Link to="/register"><Button variant="secondary" className="bg-ink-950">Get started free</Button></Link>
-        </div>
-      </section>
+      </dl>
     </div>
   );
 }

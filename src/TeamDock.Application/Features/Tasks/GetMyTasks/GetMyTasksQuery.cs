@@ -34,4 +34,7 @@ public record MyTaskResponse(
     string Priority,
     DateTime? DueDate,
     DateTime CreatedAt,
-    bool IsFrozen);
+    bool IsFrozen,
+    int PlanDone,
+    int PlanTotal,
+    int CommentCount);

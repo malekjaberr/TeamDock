@@ -30,15 +30,7 @@ public class RemoveWorkspaceMemberCommandHandler : IRequestHandler<RemoveWorkspa
 
         workspace.EnsureMemberCanBeRemoved(target);
 
-        var assignedTasks = await _db.Tasks
-            .Where(t => t.AssigneeUserId == request.TargetUserId
-                        && _db.Projects.Any(p => p.Id == t.ProjectId
-                                                 && p.WorkspaceId == request.WorkspaceId))
-            .ToListAsync(cancellationToken);
-
-        foreach (var task in assignedTasks)
-            task.AssignTo(null);
-
+        await _db.UnassignMemberTasksAsync(request.WorkspaceId, request.TargetUserId, cancellationToken);
         _db.WorkspaceMemberships.Remove(target);
         await _db.SaveChangesAsync(cancellationToken);
     }

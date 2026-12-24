@@ -1,12 +1,24 @@
 import type { ReactNode } from 'react';
 
-export default function Alert({ children }: { children: ReactNode }) {
+const tones = {
+  error: 'border-brand-text/40 bg-brand-text/10 text-brand-text',
+  warning: 'border-accent-text/40 bg-accent-text/10 text-accent-text',
+  success: 'border-ok-text/40 bg-ok-text/10 text-ok-text',
+  info: 'border-line bg-raised text-fg',
+};
+
+export default function Alert({ tone = 'error', action, children }: {
+  tone?: keyof typeof tones;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div
-      role="alert"
-      className="rounded-xl border border-brand-500/50 bg-brand-500/10 px-4 py-3 text-sm text-brand-400"
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-control border px-4 py-2.5 text-sm ${tones[tone]}`}
     >
-      {children}
+      <span className="min-w-0">{children}</span>
+      {action}
     </div>
   );
 }

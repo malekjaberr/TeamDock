@@ -9,4 +9,5 @@ public record LoginResponse(
     DateTime ExpiresAtUtc,
     Guid UserId,
     string Email,
-    string DisplayName);
+    string DisplayName,
+    string RefreshToken);

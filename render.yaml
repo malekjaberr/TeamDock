@@ -33,6 +33,14 @@ services:
         value: CF-Connecting-IP
       - key: Cors__AllowedOrigins__0
         value: https://teamdock-web.onrender.com
+      # Links in emails and invitations point here.
+      - key: App__WebUrl
+        value: https://teamdock-web.onrender.com
+      # Files live in PostgreSQL; this keeps uploads from filling the free Neon database.
+      - key: Files__MaxTotalMegabytes
+        value: "250"
+      # Email is off until these are added in the dashboard (free services cannot use SMTP):
+      # Email__Provider=Brevo, Email__FromAddress, Email__ApiKey
 
   - type: web
     name: teamdock-web

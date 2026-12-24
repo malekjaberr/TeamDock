@@ -1,101 +1,67 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
 import { bannerMessage, fieldError } from '../api/fieldErrors';
 import { useAuth } from '../auth/useAuth';
+import FormHeading from '../components/FormHeading';
 import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
-
-function passwordProblem(password: string): string | undefined {
-  if (password.length < 8) return 'Use at least 8 characters.';
-  if (!/[a-z]/.test(password)) return 'Add a lowercase letter.';
-  if (!/[A-Z]/.test(password)) return 'Add an uppercase letter.';
-  if (!/[0-9]/.test(password)) return 'Add a digit.';
-  return undefined;
-}
+import PasswordField from '../components/ui/PasswordField';
+import PasswordRules from '../components/ui/PasswordRules';
+import { meetsPasswordRules } from '../lib/passwordRules';
+import { t } from '../lib/i18n';
 
 export default function RegisterPage() {
   const { signUp } = useAuth();
-  const navigate = useNavigate();
-
+  const { state } = useLocation();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [touched, setTouched] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<unknown>(null);
 
-  const localPasswordError = touched ? passwordProblem(password) : undefined;
+  const register = useMutation({ mutationFn: () => signUp(displayName.trim(), email.trim(), password) });
+  const banner = register.error ? bannerMessage(register.error) : undefined;
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setTouched(true);
-    if (passwordProblem(password)) return;
-
-    setError(null);
-    setLoading(true);
-    try {
-      await signUp(displayName.trim(), email.trim(), password);
-      navigate('/app', { replace: true });
-    } catch (e) {
-      setError(e);
-    } finally {
-      setLoading(false);
-    }
+    register.mutate();
   }
-
-  const banner = error ? bannerMessage(error) : undefined;
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-3xl font-bold">Create your account</h1>
-        <p className="text-fg-muted">Start organizing your team's work in minutes.</p>
-      </div>
+      <FormHeading title={t('Create your account')}>{t('Your first workspace is a minute away.')}</FormHeading>
 
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         {banner && <Alert>{banner}</Alert>}
         <Input
-          label="Display name"
-          autoComplete="name"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          error={fieldError(error, 'displayName')}
-          maxLength={100}
-          required
+          label={t('Name')} autoComplete="name" maxLength={100} required
+          hint={t('Teammates see this name.')}
+          value={displayName} onChange={(e) => setDisplayName(e.target.value)}
+          error={fieldError(register.error, 'displayName')}
         />
         <Input
-          label="Email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={fieldError(error, 'email')}
-          required
+          label={t('Email')} type="email" autoComplete="email" required
+          value={email} onChange={(e) => setEmail(e.target.value)}
+          error={fieldError(register.error, 'email')}
         />
-        <Input
-          label="Password"
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          error={localPasswordError ?? fieldError(error, 'password')}
-          required
+        <PasswordField
+          label={t('Password')} autoComplete="new-password" required
+          value={password} onChange={(e) => setPassword(e.target.value)}
+          error={fieldError(register.error, 'password')}
         />
-        <p className="-mt-3 text-sm text-fg-muted">
-          At least 8 characters with an uppercase letter, a lowercase letter and a digit.
-        </p>
-        <Button type="submit" loading={loading} disabled={!displayName || !email || !password}>
-          Create account
+        <PasswordRules password={password} />
+        <Button
+          type="submit" loading={register.isPending}
+          disabled={!displayName.trim() || !email || !meetsPasswordRules(password)}
+        >
+          {t('Create account')}
         </Button>
       </form>
 
-      <p className="text-center text-fg-muted">
-        Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-brand-400 hover:underline">
-          Sign in
-        </Link>
+      <p className="text-fg-muted">
+        {t('Already have an account?')}{' '}
+        <Link to="/login" state={state} className="font-medium text-fg underline underline-offset-4">{t('Sign in')}</Link>
       </p>
     </>
   );

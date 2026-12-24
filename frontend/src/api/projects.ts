@@ -1,8 +1,17 @@
-import { request } from './client';
+import { endOfDayIso } from '../lib/dates';
+import { t } from '../lib/i18n';
+import { post, request } from './client';
+import type { Plan } from './taskParts';
+import type { TaskStatus } from './tasks';
 import type { Paged } from './types';
 
 export type ProjectStatus = 'Planning' | 'Active' | 'Completed';
 export const projectStatuses: ProjectStatus[] = ['Planning', 'Active', 'Completed'];
+export const projectStatusLabels: Record<ProjectStatus, string> = {
+  Planning: t('Planning'),
+  Active: t('Active'),
+  Completed: t('Completed'),
+};
 
 export type Project = {
   id: string;
@@ -13,6 +22,9 @@ export type Project = {
   deadline: string | null;
   createdAt: string;
   isArchived: boolean;
+  /** Filled in lists only. */
+  totalTasks: number;
+  doneTasks: number;
 };
 
 /** deadline is a "YYYY-MM-DD" value from a date input, or "" for none. */
@@ -36,7 +48,7 @@ function toBody(input: ProjectInput) {
     name: input.name,
     description: input.description || null,
     status: input.status,
-    deadline: input.deadline ? new Date(`${input.deadline}T23:59:59`).toISOString() : null,
+    deadline: endOfDayIso(input.deadline),
   });
 }
 
@@ -62,8 +74,20 @@ export const createProject = (workspaceId: string, input: ProjectInput) =>
 export const updateProject = (id: string, input: ProjectInput) =>
   request<Project>(`/api/projects/${id}`, { method: 'PUT', body: toBody(input) });
 
-export const archiveProject = (id: string) =>
-  request<Project>(`/api/projects/${id}/archive`, { method: 'POST' });
+export const archiveProject = (id: string) => post<Project>(`/api/projects/${id}/archive`);
+
+export const unarchiveProject = (id: string) => post<Project>(`/api/projects/${id}/unarchive`);
+
+export type RoadmapTask = {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  assigneeUserId: string | null;
+  dueDate: string | null;
+  plan: Plan;
+};
+
+export const getProjectRoadmap = (id: string) => request<RoadmapTask[]>(`/api/projects/${id}/roadmap`);
 
 export type ProjectSummary = {
   totalTasks: number;

@@ -1,48 +1,48 @@
-using MediatR;
-using Microsoft.EntityFrameworkCore;
-using TeamDock.Application.Common.Abstractions;
-using TeamDock.Application.Common.Exceptions;
 using TeamDock.Application.Features.Tasks.CreateTask;
+using TeamDock.Domain.Notifications;
+using TeamDock.Domain.Tasks;
 
 namespace TeamDock.Application.Features.Tasks.UpdateTask;
 
-public class UpdateTaskCommandHandler : IRequestHandler<UpdateTaskCommand, TaskResponse>
+public class UpdateTaskCommandHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, IIdentityService identityService, INotifier notifier)
+    : IRequestHandler<UpdateTaskCommand, TaskResponse>
 {
-    private readonly IApplicationDbContext _db;
-
-    public UpdateTaskCommandHandler(IApplicationDbContext db)
+    public async Task<TaskResponse> Handle(UpdateTaskCommand request, CancellationToken cancellationToken)
     {
-        _db = db;
-    }
+        var me = currentUser.RequireUserId();
+        var (task, project) = await db.GetWritableTaskAsync(request.TaskId, cancellationToken);
+        var newStatus = request.Status ?? task.Status;
+        var statusChanged = task.Status != newStatus;
 
-    public async Task<TaskResponse> Handle(
-        UpdateTaskCommand request,
-        CancellationToken cancellationToken)
-    {
-        var task = await _db.Tasks
-            .FirstOrDefaultAsync(t => t.Id == request.TaskId, cancellationToken)
-            ?? throw new NotFoundException("Task not found.");
+        if (statusChanged && newStatus == TaskItemStatus.Done)
+        {
+            var planIsOpen = await db.PlanSteps.AnyAsync(s => s.TaskId == task.Id && !s.IsDone, cancellationToken);
+            if (planIsOpen)
+                throw new ConflictException("Complete every step of the roadmap before marking the task as done.");
+        }
 
-        var project = await _db.Projects
-            .AsNoTracking()
-            .FirstAsync(p => p.Id == task.ProjectId, cancellationToken);
+        task.Update(
+            request.Title ?? task.Title,
+            request.Description ?? task.Description,
+            newStatus,
+            request.Priority ?? task.Priority,
+            request.ClearDueDate ? null : request.DueDate ?? task.DueDate);
 
-        var workspaceIsArchived = await _db.Workspaces
-            .AsNoTracking()
-            .Where(w => w.Id == project.WorkspaceId)
-            .Select(w => w.IsArchived)
-            .FirstAsync(cancellationToken);
+        if (statusChanged)
+        {
+            var actor = await identityService.GetProfileAsync(me, cancellationToken);
+            var status = newStatus == TaskItemStatus.InProgress ? "In progress" : newStatus.ToString();
+            await notifier.NotifyAsync(
+                [task.AssigneeUserId, task.CreatedByUserId],
+                new NotificationEvent(
+                    NotificationType.TaskStatusChanged, me,
+                    $"{actor?.DisplayName} moved \"{task.Title}\" to {status}.",
+                    project.WorkspaceId, project.Id, task.Id),
+                cancellationToken);
+        }
 
-        project.EnsureTasksCanBeModified(workspaceIsArchived);
-
-        task.Update(request.Title, request.Description, request.Status,
-                    request.Priority, request.DueDate);
-
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return new TaskResponse(
-            task.Id, task.ProjectId, task.Title, task.Description,
-            task.Status.ToString(), task.Priority.ToString(),
-            task.AssigneeUserId, task.CreatedAt, task.DueDate);
+        await db.SaveChangesAsync(cancellationToken);
+        return await db.GetTaskResponseAsync(task.Id, cancellationToken);
     }
 }

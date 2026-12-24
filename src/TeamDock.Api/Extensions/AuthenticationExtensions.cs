@@ -46,16 +46,28 @@ public static class AuthenticationExtensions
                         var sub = context.Principal?.FindFirst("sub")?.Value;
                         var stamp = context.Principal?.FindFirst("sstamp")?.Value;
 
-                        if (!Guid.TryParse(sub, out var userId) || string.IsNullOrEmpty(stamp))
+                        var sid = context.Principal?.FindFirst("sid")?.Value;
+
+                        if (!Guid.TryParse(sub, out var userId) || string.IsNullOrEmpty(stamp)
+                            || !Guid.TryParse(sid, out var sessionId))
                         {
-                            context.Fail("Token has no security stamp.");
+                            context.Fail("Token has no security stamp or session.");
                             return;
                         }
 
                         var identity = context.HttpContext.RequestServices.GetRequiredService<IIdentityService>();
 
                         if (!await identity.IsSecurityStampValidAsync(userId, stamp, context.HttpContext.RequestAborted))
+                        {
                             context.Fail("Security stamp is no longer valid.");
+                            return;
+                        }
+
+                        // Signing out ends the access token at once instead of when it expires.
+                        var sessions = context.HttpContext.RequestServices.GetRequiredService<ISessionService>();
+
+                        if (!await sessions.IsAliveAsync(userId, sessionId, context.HttpContext.RequestAborted))
+                            context.Fail("The session has ended.");
                     }
                 };
             });

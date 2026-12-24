@@ -1,3 +1,7 @@
+using TeamDock.Application.Common.Models;
+using TeamDock.Application.Features.Comments;
+using TeamDock.Application.Features.Plans;
+using TeamDock.Application.Features.Projects.UnarchiveProject;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -70,4 +74,21 @@ public class ProjectDetailsController : ControllerBase
         var response = await _sender.Send(new GetProjectSummaryQuery(projectId), cancellationToken);
         return Ok(response);
     }
+
+    [HttpPost("{projectId:guid}/unarchive")]
+    [ProducesResponseType(typeof(ProjectResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Unarchive(Guid projectId, CancellationToken cancellationToken) =>
+        Ok(await _sender.Send(new UnarchiveProjectCommand(projectId), cancellationToken));
+
+    /// All plans of the project side by side.
+    [HttpGet("{projectId:guid}/roadmap")]
+    [ProducesResponseType(typeof(IReadOnlyList<RoadmapTaskResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRoadmap(Guid projectId, CancellationToken cancellationToken) =>
+        Ok(await _sender.Send(new GetProjectRoadmapQuery(projectId), cancellationToken));
+
+    [HttpGet("{projectId:guid}/comments")]
+    [ProducesResponseType(typeof(PagedResult<ProjectCommentResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetComments(
+        Guid projectId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) =>
+        Ok(await _sender.Send(new GetProjectCommentsQuery(projectId, page, pageSize), cancellationToken));
 }

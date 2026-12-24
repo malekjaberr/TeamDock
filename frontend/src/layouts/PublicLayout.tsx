@@ -1,33 +1,26 @@
 import { Link, Outlet } from 'react-router-dom';
-import Logo from '../components/Logo';
-import Button from '../components/ui/Button';
-import ApiStatus from '../components/ApiStatus';
 import { useAuth } from '../auth/useAuth';
+import Footer from '../components/Footer';
+import Logo from '../components/Logo';
+import Preferences from '../components/Preferences';
+import { buttonClass } from '../components/ui/buttonStyles';
+import { t } from '../lib/i18n';
 
 export default function PublicLayout() {
-    const { isAuthenticated } = useAuth();
-
-    return (
-        <div className="flex min-h-screen flex-col">
-            <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
-                <Link to="/" aria-label="TeamDock home"><Logo /></Link>
-                <nav className="flex items-center gap-6">
-                    <a href="/#features" className="hidden text-fg-muted transition hover:text-fg sm:block">Features</a>
-                    <a href="/#how" className="hidden text-fg-muted transition hover:text-fg sm:block">How it works</a>
-                    <Link to={isAuthenticated ? '/app' : '/login'}>
-                        <Button variant="secondary" className="min-h-10 px-5">
-                            {isAuthenticated ? 'Open app' : 'Sign in'}
-                        </Button>
-                    </Link>
-                </nav>
-            </header>
-
-            <main className="flex-1 pb-10"><Outlet /></main>
-
-            <footer className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-8 text-sm text-fg-muted">
-                <Logo size={24} />
-                <ApiStatus />
-            </footer>
+  const { isAuthenticated } = useAuth();
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 sm:px-8">
+      <header className="flex items-center justify-between gap-2 py-4 sm:py-5">
+        <Link to="/" aria-label={t('TeamDock home')}><Logo arriving /></Link>
+        <div className="flex items-center sm:gap-2">
+          <Preferences />
+          <Link to={isAuthenticated ? '/app' : '/login'} className={`${buttonClass('secondary')} max-sm:px-3 max-sm:text-sm`}>
+            {isAuthenticated ? t('Open app') : t('Sign in')}
+          </Link>
         </div>
-    );
+      </header>
+      <main className="flex-1"><Outlet /></main>
+      <Footer />
+    </div>
+  );
 }

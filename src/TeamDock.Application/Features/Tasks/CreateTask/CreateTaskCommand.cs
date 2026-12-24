@@ -1,5 +1,6 @@
 using MediatR;
 using TeamDock.Application.Common.Security;
+using TeamDock.Application.Features.Labels;
 using TeamDock.Domain.Tasks;
 
 namespace TeamDock.Application.Features.Tasks.CreateTask;
@@ -22,4 +23,10 @@ public record TaskResponse(
     string Priority,
     Guid? AssigneeUserId,
     DateTime CreatedAt,
-    DateTime? DueDate);
+    DateTime? DueDate,
+    IReadOnlyList<LabelResponse> Labels,
+    int PlanDone,
+    int PlanTotal,
+    int ChecklistDone,
+    int ChecklistTotal,
+    int CommentCount);

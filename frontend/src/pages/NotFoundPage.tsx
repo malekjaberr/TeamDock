@@ -1,13 +1,17 @@
 import { Link } from 'react-router-dom';
-import Button from '../components/ui/Button';
+import { useAuth } from '../auth/useAuth';
+import { buttonClass } from '../components/ui/buttonStyles';
+import { t } from '../lib/i18n';
 
 export default function NotFoundPage() {
+  const { isAuthenticated } = useAuth();
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 pt-24 text-center">
-      <span className="font-display text-7xl font-bold text-brand-500">404</span>
-      <h1 className="font-display text-2xl font-bold">Page not found</h1>
-      <p className="text-fg-muted">The page you are looking for doesn't exist or was moved.</p>
-      <Link to="/"><Button>Back to home</Button></Link>
+    <div className="mx-auto flex max-w-md flex-col items-start gap-4 pt-24">
+      <h1 className="font-display text-3xl font-semibold">{t('This page does not exist')}</h1>
+      <p className="text-fg-muted">{t('The address may be mistyped, or the page was moved.')}</p>
+      <Link to={isAuthenticated ? '/app' : '/'} className={buttonClass()}>
+        {isAuthenticated ? t('Go to your workspaces') : t('Go to the home page')}
+      </Link>
     </div>
   );
 }

@@ -8,11 +8,14 @@ public class GetProfileQueryHandler : IRequestHandler<GetProfileQuery, ProfileRe
 {
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityService _identityService;
+    private readonly IEmailQueue _emailQueue;
 
-    public GetProfileQueryHandler(ICurrentUser currentUser, IIdentityService identityService)
+    public GetProfileQueryHandler(
+        ICurrentUser currentUser, IIdentityService identityService, IEmailQueue emailQueue)
     {
         _currentUser = currentUser;
         _identityService = identityService;
+        _emailQueue = emailQueue;
     }
 
     public async Task<ProfileResponse> Handle(
@@ -25,6 +28,7 @@ public class GetProfileQueryHandler : IRequestHandler<GetProfileQuery, ProfileRe
         var profile = await _identityService.GetProfileAsync(userId, cancellationToken)
             ?? throw new NotFoundException("User not found.");
 
-        return new ProfileResponse(profile.UserId, profile.Email, profile.DisplayName);
+        return new ProfileResponse(
+            profile.UserId, profile.Email, profile.DisplayName, profile.EmailConfirmed, _emailQueue.IsEnabled);
     }
 }

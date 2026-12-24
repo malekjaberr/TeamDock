@@ -1,23 +1,25 @@
 import type { ReactNode } from 'react';
+import { translateServer } from '../../lib/serverMessages';
 import Button from './Button';
+import { t } from '../../lib/i18n';
 
-export default function ErrorState({
-  title = 'Something went wrong',
-  message,
-  onRetry,
-  extra,
-}: {
+export default function ErrorState({ title = t('This could not be loaded'), error, message, onRetry, extra }: {
   title?: string;
-  message: string;
+  error?: unknown;
+  message?: string;
   onRetry?: () => void;
   extra?: ReactNode;
 }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-4 rounded-2xl border border-brand-500/40 bg-brand-500/5 px-6 py-14 text-center">
-      <h2 className="font-display text-xl font-bold">{title}</h2>
-      <p className="max-w-sm text-fg-muted">{message}</p>
-      <div className="flex gap-3">
-        {onRetry && <Button variant="secondary" onClick={onRetry}>Try again</Button>}
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-panel border border-brand-text/40 bg-brand-text/5 px-6 py-10 text-center">
+      <div>
+        <h2 className="font-semibold">{title}</h2>
+        <p className="max-w-md text-fg-muted">
+          {message ?? (error instanceof Error ? translateServer(error.message) : t('Check your connection and try again.'))}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {onRetry && <Button variant="secondary" onClick={onRetry}>{t('Try again')}</Button>}
         {extra}
       </div>
     </div>

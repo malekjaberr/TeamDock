@@ -1,33 +1,51 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/ApiError';
-import { archiveProject, getProject, updateProject } from '../api/projects';
+import { getMembers } from '../api/members';
+import { archiveProject, getProject, projectStatusLabels, unarchiveProject, updateProject } from '../api/projects';
 import type { ProjectInput } from '../api/projects';
 import { getWorkspace } from '../api/workspaces';
+import Crumbs from '../components/Crumbs';
+import FilesPanel from '../components/projects/FilesPanel';
 import ProjectForm from '../components/projects/ProjectForm';
-import { statusTone } from '../components/projects/ProjectsPanel';
-import ProjectSummaryCard from '../components/projects/ProjectSummaryCard';
+import { projectTone } from '../components/projects/projectStatus';
+import ProjectSummary from '../components/projects/ProjectSummary';
+import RoadmapPanel from '../components/roadmap/RoadmapPanel';
+import DiscussionPanel from '../components/tasks/DiscussionPanel';
+import TaskSheet from '../components/tasks/TaskSheet';
 import TasksPanel from '../components/tasks/TasksPanel';
+import Alert from '../components/ui/Alert';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
+import { buttonClass } from '../components/ui/buttonStyles';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import ErrorState from '../components/ui/ErrorState';
-import Skeleton from '../components/ui/Skeleton';
-import { formatDate } from '../lib/dates';
+import Flag from '../components/ui/Flag';
+import Modal from '../components/ui/Modal';
+import PageHeader from '../components/ui/PageHeader';
+import Skeleton, { SkeletonRows } from '../components/ui/Skeleton';
+import Tabs from '../components/ui/Tabs';
+import { formatDate, isPast } from '../lib/dates';
+import { t } from '../lib/i18n';
+
+const tabs = [
+  { id: 'tasks', label: t('Tasks') },
+  { id: 'roadmap', label: t('Roadmap') },
+  { id: 'comments', label: t('Comments') },
+  { id: 'files', label: t('Files') },
+] as const;
+type TabId = (typeof tabs)[number]['id'];
 
 export default function ProjectDetailsPage() {
   const { projectId = '' } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const tab = tabs.find((x) => x.id === searchParams.get('tab'))?.id ?? 'tasks';
 
-  const project = useQuery({
-    queryKey: ['project', projectId],
-    queryFn: () => getProject(projectId),
-  });
-
+  const project = useQuery({ queryKey: ['project', projectId], queryFn: () => getProject(projectId) });
   const workspaceId = project.data?.workspaceId;
   const workspace = useQuery({
     queryKey: ['workspace', workspaceId],
@@ -35,50 +53,54 @@ export default function ProjectDetailsPage() {
     enabled: !!workspaceId,
   });
 
+  const { data: members = [] } = useQuery({
+    queryKey: ['members', workspaceId],
+    queryFn: () => getMembers(workspaceId!),
+    enabled: !!workspaceId,
+  });
+  const nameOf = (id: string | null) => (id ? members.find((m) => m.userId === id)?.displayName ?? t('Someone') : null);
+
+  // The open task lives in the URL, so it can be linked from notifications, search and email.
+  const show = (next: TabId, taskId?: string) => setSearchParams({
+    ...(next === 'tasks' ? {} : { tab: next }),
+    ...(taskId ? { task: taskId } : {}),
+  }, { replace: !taskId });
+  const openTask = (taskId: string) => show(tab, taskId);
+
   function refresh() {
-    queryClient.invalidateQueries({ queryKey: ['project', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['projects'] });
+    for (const key of [['project', projectId], ['projects'], ['calendar'], ['my-tasks']]) {
+      queryClient.invalidateQueries({ queryKey: key });
+    }
   }
 
   const update = useMutation({
     mutationFn: (input: ProjectInput) => updateProject(projectId, input),
-    onSuccess: () => {
-      setEditing(false);
-      refresh();
-    },
+    onSuccess: () => { setEditing(false); refresh(); },
   });
-
-  const archive = useMutation({
-    mutationFn: () => archiveProject(projectId),
-    onSuccess: () => {
-      setConfirming(false);
-      refresh();
-    },
+  const toggleArchive = useMutation({
+    mutationFn: (archived: boolean) => (archived ? unarchiveProject(projectId) : archiveProject(projectId)),
+    onSuccess: () => { setConfirming(false); refresh(); },
   });
 
   if (project.isPending || (project.data && workspace.isPending)) {
     return (
       <div className="flex flex-col gap-6">
-        <Skeleton className="h-6 w-40" />
         <Skeleton className="h-10 w-72" />
-        <Skeleton className="h-56" />
+        <SkeletonRows rows={4} />
       </div>
     );
   }
 
-  if (project.isError || workspace.isError || !project.data || !workspace.data) {
-    const err = project.error ?? workspace.error;
-    const notFound = err instanceof ApiError && err.status === 404;
+  if (!project.data || !workspace.data) {
+    const error = project.error ?? workspace.error;
+    const notFound = error instanceof ApiError && error.status === 404;
     return (
       <ErrorState
-        title={notFound ? 'Project not found' : 'Something went wrong'}
-        message={
-          notFound
-            ? "It doesn't exist, or you are not a member of its workspace."
-            : err instanceof Error ? err.message : 'Could not load the project.'
-        }
-        onRetry={notFound ? undefined : () => { project.refetch(); workspace.refetch(); }}
-        extra={<Link to="/app"><Button>Back to workspaces</Button></Link>}
+        title={notFound ? t('Project not found') : undefined}
+        message={notFound ? t('It does not exist, or you are not a member of its workspace.') : undefined}
+        error={error}
+        onRetry={notFound ? undefined : () => { project.refetch(); if (workspaceId) workspace.refetch(); }}
+        extra={<Link to="/app" className={buttonClass()}>{t('Go to your workspaces')}</Link>}
       />
     );
   }
@@ -87,96 +109,85 @@ export default function ProjectDetailsPage() {
   const w = workspace.data;
   const frozen = p.isArchived || w.isArchived;
   const isOwner = w.role === 'Owner';
-  const overdue = p.deadline && p.status !== 'Completed' && new Date(p.deadline) < new Date();
+  const overdue = p.status !== 'Completed' && isPast(p.deadline);
 
   return (
-    <div className="flex flex-col gap-6">
-      <Link to={`/app/workspaces/${w.id}`} className="text-sm text-fg-muted transition hover:text-fg">
-        ← {w.name}
-      </Link>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-3xl font-bold">{p.name}</h1>
-        <Badge tone={statusTone[p.status]}>{p.status}</Badge>
-        {p.isArchived && <Badge>Archived</Badge>}
+    <div key={p.id} className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
+        <Crumbs items={[{ label: t('Home'), to: '/app' }, { label: w.name, to: `/app/workspaces/${w.id}` }]} />
+        <PageHeader
+          media={<Flag id={w.id} size={44} muted={frozen} />}
+          title={p.name}
+          lead={p.description}
+          badges={(
+            <>
+              <Badge tone={projectTone[p.status]}>{projectStatusLabels[p.status]}</Badge>
+              {p.isArchived && <Badge tone="accent">{t('Archived')}</Badge>}
+              {p.deadline && (
+                <span className={`text-sm ${overdue ? 'font-medium text-brand-text' : 'text-fg-muted'}`}>
+                  {overdue ? t('Overdue since') : t('Due')} {formatDate(p.deadline)}
+                </span>
+              )}
+            </>
+          )}
+          actions={(
+            <>
+              {!frozen && <Button variant="secondary" icon="edit" onClick={() => { update.reset(); setEditing(true); }}>{t('Edit')}</Button>}
+              {isOwner && !w.isArchived && !p.isArchived && (
+                <Button variant="ghost" icon="archive" onClick={() => { toggleArchive.reset(); setConfirming(true); }}>{t('Archive')}</Button>
+              )}
+            </>
+          )}
+        />
       </div>
 
       {frozen && (
-        <div className="rounded-xl border border-accent-500/40 bg-accent-500/10 px-4 py-3 text-accent-500">
-          {w.isArchived
-            ? 'This workspace is archived, so the project is read-only.'
-            : 'This project is archived and read-only.'}
-        </div>
-      )}
-
-      <Card className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-xl font-bold">Details</h2>
-          {!frozen && !editing && (
-            <Button variant="secondary" className="min-h-10 px-5" onClick={() => { update.reset(); setEditing(true); }}>
-              Edit
-            </Button>
+        <Alert
+          tone="warning"
+          action={isOwner && !w.isArchived && (
+            <Button size="sm" variant="secondary" onClick={() => { toggleArchive.reset(); setConfirming(true); }}>{t('Restore project')}</Button>
           )}
-        </div>
-
-        {editing ? (
-          <ProjectForm
-            initial={p}
-            submitLabel="Save changes"
-            loading={update.isPending}
-            error={update.error}
-            onSubmit={(input) => update.mutate(input)}
-            onCancel={() => setEditing(false)}
-          />
-        ) : (
-          <dl className="grid gap-5 sm:grid-cols-3">
-            <div>
-              <dt className="text-sm text-fg-muted">Status</dt>
-              <dd className="font-semibold">{p.status}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-fg-muted">Deadline</dt>
-              <dd className={`font-semibold ${overdue ? 'text-brand-400' : ''}`}>
-                {p.deadline ? `${formatDate(p.deadline)}${overdue ? ' (overdue)' : ''}` : 'None'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-fg-muted">Created</dt>
-              <dd className="font-semibold">{formatDate(p.createdAt)}</dd>
-            </div>
-            <div className="sm:col-span-3">
-              <dt className="text-sm text-fg-muted">Description</dt>
-              <dd>{p.description ?? 'No description'}</dd>
-            </div>
-          </dl>
-        )}
-      </Card>
-      <ProjectSummaryCard projectId={p.id} />
-
-      <TasksPanel project={p} frozen={frozen} isOwner={isOwner} />
-
-      {isOwner && !frozen && (
-        <Card className="flex flex-col gap-3 border-brand-500/40">
-          <h2 className="font-display text-xl font-bold">Archive project</h2>
-          <p className="text-fg-muted">
-            An archived project is read-only: no edits and no new tasks. This cannot be undone.
-          </p>
-          <div>
-            <Button variant="secondary" className="hover:border-brand-500" onClick={() => { archive.reset(); setConfirming(true); }}>
-              Archive project
-            </Button>
-          </div>
-        </Card>
+        >
+          {w.isArchived ? t('The workspace is archived, so this project is read-only.') : t('This project is archived and read-only.')}
+        </Alert>
       )}
 
+      <ProjectSummary projectId={p.id} />
+      <Tabs
+        label={t('Project sections')} items={tabs} value={tab}
+        onChange={(id) => show(id)}
+      />
+      <div role="tabpanel" aria-label={tabs.find((x) => x.id === tab)!.label}>
+        {tab === 'tasks' && <TasksPanel project={p} members={members} frozen={frozen} nameOf={nameOf} onOpen={openTask} />}
+        {tab === 'roadmap' && <RoadmapPanel projectId={p.id} nameOf={nameOf} onOpen={openTask} />}
+        {tab === 'comments' && <DiscussionPanel projectId={p.id} onOpen={openTask} />}
+        {tab === 'files' && <FilesPanel projectId={p.id} frozen={frozen} isOwner={isOwner} />}
+      </div>
+      <TaskSheet
+        taskId={searchParams.get('task')} project={p} members={members} frozen={frozen} isOwner={isOwner}
+        onClose={() => show(tab)}
+      />
+
+      <Modal open={editing} onClose={() => setEditing(false)} title={t('Edit project')}>
+        <ProjectForm
+          initial={p}
+          submitLabel={t('Save changes')}
+          loading={update.isPending}
+          error={update.error}
+          onSubmit={(input) => update.mutate(input)}
+          onCancel={() => setEditing(false)}
+        />
+      </Modal>
       <ConfirmModal
         open={confirming}
-        title="Archive this project?"
-        message={`"${p.name}" will become read-only. This cannot be undone.`}
-        confirmLabel="Archive"
-        loading={archive.isPending}
-        error={archive.error}
-        onConfirm={() => archive.mutate()}
+        title={p.isArchived ? t('Restore this project?') : t('Archive this project?')}
+        message={p.isArchived
+          ? t('Members can add and change tasks and files in "{0}" again.', p.name)
+          : t('"{0}" becomes read-only. You can restore it later.', p.name)}
+        confirmLabel={p.isArchived ? t('Restore project') : t('Archive project')}
+        loading={toggleArchive.isPending}
+        error={toggleArchive.error}
+        onConfirm={() => toggleArchive.mutate(p.isArchived)}
         onClose={() => setConfirming(false)}
       />
     </div>
