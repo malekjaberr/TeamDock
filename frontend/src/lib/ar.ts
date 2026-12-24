@@ -92,7 +92,7 @@ export const ar = {
   'Light theme': 'المظهر الفاتح',
   'Dark theme': 'المظهر الداكن',
   'Create a workspace on the home page.': 'أنشئ مساحة من الصفحة الرئيسية.',
-  'Made by Malek Jaber': 'صُنع بواسطة Malek Jaber',
+  'Made by': 'صُنع بواسطة',
 
   // Landing page
   'Give every task a route, and your team always knows the next step.': 'ارسم لكل مهمة مسارها، ليعرف فريقك دائماً خطوته التالية.',
